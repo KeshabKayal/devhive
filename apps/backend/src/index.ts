@@ -1,6 +1,8 @@
 import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import { WebhookPayload, JobType } from 'shared';
+import { initWebSocketServer } from './ws';
+import { queueManager } from './queue';
 
 // ──────────────────────────────────────────────
 // App setup
@@ -79,7 +81,41 @@ app.post('/api/webhooks/github', (req: Request, res: Response) => {
 
   log('info', 'Enqueueing job', { jobType, repo: payload.repository.full_name });
 
-  // TODO: push into real task queue (BullMQ or in-memory)
+  queueManager.enqueue(payload, jobType);
+});
+
+/** Mock webhook trigger */
+app.post('/api/mock/github', (_req: Request, res: Response) => {
+  const payload: WebhookPayload = {
+    action: 'opened',
+    repository: {
+      name: 'schema_swarm',
+      full_name: 'KeshabKayal/schema_swarm1',
+      clone_url: 'https://github.com/KeshabKayal/schema_swarm1.git',
+      default_branch: 'main',
+    },
+    sender: {
+      login: 'mock-user',
+      id: 12345,
+    },
+    issue: {
+      number: 42,
+      title: 'Mock Issue for Auto-PR',
+      body: 'Please implement a mock issue.',
+      labels: [],
+      assignees: [{ login: 'mock-user', id: 12345 }],
+    },
+  };
+
+  log('info', 'Received mock webhook trigger');
+  
+  const jobType = resolveJobType(payload);
+  if (jobType) {
+    queueManager.enqueue(payload, jobType);
+    res.status(200).json({ status: 'enqueued', jobType });
+  } else {
+    res.status(400).json({ error: 'Could not resolve job type for mock payload' });
+  }
 });
 
 // ──────────────────────────────────────────────
@@ -98,6 +134,8 @@ app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
 const server = app.listen(PORT, () => {
   log('info', `Backend server listening on port ${PORT}`);
 });
+
+initWebSocketServer(server);
 
 function shutdown(signal: string) {
   log('info', `Received ${signal}, shutting down gracefully…`);
