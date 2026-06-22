@@ -1,5 +1,10 @@
 import { QueueJob, AgentStatusUpdate } from 'shared';
 import { broadcast } from './ws';
+import {
+  generateCodeForIssue,
+  reviewPullRequest,
+  generateDocumentation,
+} from './ai';
 
 export async function runAgentJob(job: QueueJob): Promise<void> {
   const agentId = `agent-${job.type}-${Math.floor(Math.random() * 1000)}`;
@@ -25,24 +30,56 @@ export async function runAgentJob(job: QueueJob): Promise<void> {
   };
 
   sendStatus('WORKING', 'Starting job processing');
-  sendLog('Agent initialized and received job.');
+  sendLog('Agent initialized. Connecting to Gemini AI...');
 
-  // Simulate work
-  await new Promise((resolve) => setTimeout(resolve, 2000));
-  
-  sendLog('Analyzing repository context...');
-  await new Promise((resolve) => setTimeout(resolve, 2000));
+  const { issue, pull_request } = job.payload;
 
-  if (job.type === 'auto-pr') {
-    sendLog('Drafting pull request for assigned issue...');
-  } else if (job.type === 'code-review') {
-    sendLog('Reviewing code diffs and adding comments...');
-  } else if (job.type === 'auto-document') {
-    sendLog('Updating documentation based on merged PR...');
+  try {
+    if (job.type === 'auto-pr') {
+      const title = issue?.title ?? 'Untitled Issue';
+      const body = issue?.body ?? null;
+      sendLog(`Analyzing issue: "${title}"`);
+      sendLog('Calling Gemini to generate code and PR draft...');
+      const aiResponse = await generateCodeForIssue(title, body);
+      sendLog('--- AI Response ---');
+      // Split by newline so each line appears as a separate log entry
+      for (const line of aiResponse.split('\n')) {
+        if (line.trim()) sendLog(line);
+      }
+      sendLog('--- End of AI Response ---');
+
+    } else if (job.type === 'code-review') {
+      const title = pull_request?.title ?? 'Untitled PR';
+      const body = pull_request?.body ?? null;
+      sendLog(`Reviewing PR: "${title}"`);
+      sendLog('Calling Gemini to review code changes...');
+      const aiResponse = await reviewPullRequest(title, body);
+      sendLog('--- AI Review ---');
+      for (const line of aiResponse.split('\n')) {
+        if (line.trim()) sendLog(line);
+      }
+      sendLog('--- End of AI Review ---');
+
+    } else if (job.type === 'auto-document') {
+      const title = pull_request?.title ?? 'Untitled PR';
+      const body = pull_request?.body ?? null;
+      sendLog(`Documenting merged PR: "${title}"`);
+      sendLog('Calling Gemini to generate documentation...');
+      const aiResponse = await generateDocumentation(title, body);
+      sendLog('--- AI Documentation ---');
+      for (const line of aiResponse.split('\n')) {
+        if (line.trim()) sendLog(line);
+      }
+      sendLog('--- End of AI Documentation ---');
+    }
+
+    sendLog('Job completed successfully.');
+    sendStatus('SUCCESS', 'Completed job');
+
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    sendLog(`ERROR: AI agent failed — ${errorMessage}`);
+    sendStatus('ERROR', errorMessage);
+    throw error;
   }
-
-  await new Promise((resolve) => setTimeout(resolve, 2000));
-  
-  sendLog('Job finished successfully.');
-  sendStatus('SUCCESS', 'Completed job');
 }
