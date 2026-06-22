@@ -9,6 +9,8 @@
   },
   "dependencies": {
     "@google/genai": "^2.9.0",
+    "@octokit/rest": "^22.0.1",
+    "@octokit/webhooks": "^14.2.0",
     "cors": "^2.8.5",
     "dotenv": "^17.4.2",
     "express": "^4.18.2",

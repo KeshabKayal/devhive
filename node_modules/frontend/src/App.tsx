@@ -6,6 +6,27 @@ interface LogEntry {
   message: string;
 }
 
+/** Turn URLs in log messages into clickable links */
+function linkify(text: string): (string | React.ReactNode)[] {
+  const urlRegex = /(https?:\/\/[^\s]+)/g;
+  const parts = text.split(urlRegex);
+  return parts.map((part, i) =>
+    urlRegex.test(part) ? (
+      <a
+        key={i}
+        href={part}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="text-blue-400 hover:text-blue-300 underline"
+      >
+        {part}
+      </a>
+    ) : (
+      part
+    ),
+  );
+}
+
 function App() {
   const [status, setStatus] = useState('Idle');
   const [logs, setLogs] = useState<LogEntry[]>([
@@ -87,7 +108,7 @@ function App() {
         <div className="p-6 h-96 overflow-y-auto font-mono text-sm space-y-4 bg-slate-950">
           {logs.map((log, idx) => (
             <div key={idx} className="text-slate-500">
-              [{log.time}] <span className="text-slate-300">{log.message}</span>
+              [{log.time}] <span className="text-slate-300">{linkify(log.message)}</span>
             </div>
           ))}
           <div ref={logsEndRef} />

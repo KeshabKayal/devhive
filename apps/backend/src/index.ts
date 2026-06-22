@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
+import crypto from 'crypto';
 import { WebhookPayload, JobType } from 'shared';
 import { initWebSocketServer } from './ws';
 import { queueManager } from './queue';
@@ -11,9 +12,9 @@ import { queueManager } from './queue';
 
 const app = express();
 const PORT = process.env.PORT ?? 3001;
+const WEBHOOK_SECRET = process.env.GITHUB_WEBHOOK_SECRET ?? '';
 
 app.use(cors());
-app.use(express.json({ limit: '1mb' }));
 
 // ──────────────────────────────────────────────
 // Structured logger (keeps logs parseable)
@@ -23,6 +24,25 @@ function log(level: 'info' | 'warn' | 'error', msg: string, meta?: Record<string
   const entry = { ts: new Date().toISOString(), level, msg, ...meta };
   // eslint-disable-next-line no-console
   console[level === 'error' ? 'error' : 'log'](JSON.stringify(entry));
+}
+
+// ──────────────────────────────────────────────
+// Webhook signature verification
+// ──────────────────────────────────────────────
+
+function verifyGitHubSignature(payload: string, signature: string | undefined): boolean {
+  if (!WEBHOOK_SECRET) {
+    log('warn', 'GITHUB_WEBHOOK_SECRET not set — skipping signature check');
+    return true; // Allow in dev when no secret configured
+  }
+  if (!signature) return false;
+
+  const expected = 'sha256=' + crypto
+    .createHmac('sha256', WEBHOOK_SECRET)
+    .update(payload)
+    .digest('hex');
+
+  return crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
 }
 
 // ──────────────────────────────────────────────
@@ -59,34 +79,69 @@ app.get('/api/health', (_req: Request, res: Response) => {
   res.json({ status: 'ok', uptime: process.uptime() });
 });
 
-/** GitHub webhook intake */
-app.post('/api/webhooks/github', (req: Request, res: Response) => {
-  const payload = req.body as WebhookPayload;
+/**
+ * GitHub webhook intake (real webhooks).
+ * Uses express.raw() to get the raw body for HMAC verification,
+ * then parses JSON manually.
+ */
+app.post(
+  '/api/webhooks/github',
+  express.raw({ type: 'application/json' }),
+  (req: Request, res: Response) => {
+    const rawBody = (req.body as Buffer).toString('utf8');
+    const signature = req.headers['x-hub-signature-256'] as string | undefined;
+    const event = req.headers['x-github-event'] as string | undefined;
 
-  // Validate minimal shape
-  if (!payload?.action || !payload?.repository?.full_name) {
-    log('warn', 'Malformed webhook payload received');
-    res.status(400).json({ error: 'Invalid payload' });
-    return;
-  }
+    // Verify HMAC signature
+    if (!verifyGitHubSignature(rawBody, signature)) {
+      log('warn', 'Webhook signature verification failed');
+      res.status(401).json({ error: 'Invalid signature' });
+      return;
+    }
 
-  // Instantly acknowledge — never block on agent work
-  res.status(200).json({ received: true });
+    let payload: WebhookPayload;
+    try {
+      payload = JSON.parse(rawBody);
+    } catch {
+      log('warn', 'Malformed JSON in webhook body');
+      res.status(400).json({ error: 'Invalid JSON' });
+      return;
+    }
 
-  // Route to job type
-  const jobType = resolveJobType(payload);
-  if (!jobType) {
-    log('info', 'Webhook event ignored (no matching job type)', { action: payload.action });
-    return;
-  }
+    // Validate minimal shape
+    if (!payload?.action || !payload?.repository?.full_name) {
+      log('warn', 'Malformed webhook payload received');
+      res.status(400).json({ error: 'Invalid payload' });
+      return;
+    }
 
-  log('info', 'Enqueueing job', { jobType, repo: payload.repository.full_name });
+    // Instantly acknowledge — never block on agent work
+    res.status(200).json({ received: true });
 
-  queueManager.enqueue(payload, jobType);
-});
+    log('info', 'Received GitHub webhook', {
+      event,
+      action: payload.action,
+      repo: payload.repository.full_name,
+    });
 
-/** Mock webhook trigger */
-app.post('/api/mock/github', (_req: Request, res: Response) => {
+    // Route to job type
+    const jobType = resolveJobType(payload);
+    if (!jobType) {
+      log('info', 'Webhook event ignored (no matching job type)', { action: payload.action });
+      return;
+    }
+
+    log('info', 'Enqueueing job', { jobType, repo: payload.repository.full_name });
+    queueManager.enqueue(payload, jobType);
+  },
+);
+
+/**
+ * Mock webhook trigger (for local testing without GitHub).
+ * Uses express.json() parsed body (default middleware won't be
+ * applied to this route since we use express.raw on the real webhook).
+ */
+app.post('/api/mock/github', express.json(), (_req: Request, res: Response) => {
   const payload: WebhookPayload = {
     action: 'opened',
     repository: {
@@ -109,7 +164,7 @@ app.post('/api/mock/github', (_req: Request, res: Response) => {
   };
 
   log('info', 'Received mock webhook trigger');
-  
+
   const jobType = resolveJobType(payload);
   if (jobType) {
     queueManager.enqueue(payload, jobType);
