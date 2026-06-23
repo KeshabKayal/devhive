@@ -10,7 +10,7 @@ if (!apiKey) {
 }
 
 const ai = new GoogleGenAI({ apiKey });
-const MODEL = 'gemini-flash-latest';
+const MODEL = 'gemini-2.5-flash-lite';
 
 // ──────────────────────────────────────────────
 // Shared helper

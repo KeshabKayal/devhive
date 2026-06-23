@@ -108,9 +108,16 @@ app.post(
       return;
     }
 
-    // Validate minimal shape
+    // Handle GitHub's ping event (sent when webhook is first registered)
+    if (event === 'ping') {
+      log('info', 'GitHub webhook ping received — tunnel is connected! 🎉');
+      res.status(200).json({ received: true, pong: true });
+      return;
+    }
+
+    // Validate minimal shape for all other events
     if (!payload?.action || !payload?.repository?.full_name) {
-      log('warn', 'Malformed webhook payload received');
+      log('warn', 'Malformed webhook payload received', { event });
       res.status(400).json({ error: 'Invalid payload' });
       return;
     }
