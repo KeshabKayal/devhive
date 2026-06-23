@@ -210,3 +210,102 @@ export async function createPullRequest(
 
   return { number: data.number, url: data.html_url };
 }
+
+// ──────────────────────────────────────────────
+// Repository discovery
+// ──────────────────────────────────────────────
+
+/**
+ * List all repositories accessible by the configured GITHUB_TOKEN.
+ */
+export async function listRepositories(): Promise<
+  Array<{ full_name: string; name: string; owner: string; default_branch: string; private: boolean }>
+> {
+  const octokit = getOctokit();
+
+  const repos: Array<{ full_name: string; name: string; owner: string; default_branch: string; private: boolean }> = [];
+  let page = 1;
+
+  while (page <= 5) { // Cap at 5 pages (500 repos) to avoid long waits
+    const { data } = await octokit.repos.listForAuthenticatedUser({
+      per_page: 100,
+      page,
+      sort: 'updated',
+      direction: 'desc',
+    });
+
+    if (data.length === 0) break;
+
+    for (const r of data) {
+      repos.push({
+        full_name: r.full_name,
+        name: r.name,
+        owner: r.owner.login,
+        default_branch: r.default_branch ?? 'main',
+        private: r.private,
+      });
+    }
+
+    page++;
+  }
+
+  return repos;
+}
+
+// ──────────────────────────────────────────────
+// Webhook management
+// ──────────────────────────────────────────────
+
+/**
+ * List all webhooks on a repository.
+ */
+export async function listWebhooks(
+  owner: string,
+  repo: string,
+): Promise<Array<{ id: number; url: string; active: boolean; events: string[] }>> {
+  const octokit = getOctokit();
+
+  const { data } = await octokit.repos.listWebhooks({ owner, repo });
+
+  return data.map((hook) => ({
+    id: hook.id,
+    url: hook.config.url ?? '',
+    active: hook.active,
+    events: hook.events ?? [],
+  }));
+}
+
+/**
+ * Register a webhook on a repository pointing to the given smee/target URL.
+ */
+export async function registerWebhook(
+  owner: string,
+  repo: string,
+  webhookUrl: string,
+  secret: string,
+): Promise<{ id: number; url: string }> {
+  const octokit = getOctokit();
+
+  const { data } = await octokit.repos.createWebhook({
+    owner,
+    repo,
+    config: {
+      url: webhookUrl,
+      content_type: 'json',
+      secret,
+    },
+    events: ['issues', 'pull_request'],
+    active: true,
+  });
+
+  return { id: data.id, url: data.config.url ?? '' };
+}
+
+/**
+ * Get info about the authenticated user (to verify token works).
+ */
+export async function getTokenInfo(): Promise<{ login: string; name: string | null; avatar_url: string }> {
+  const octokit = getOctokit();
+  const { data } = await octokit.users.getAuthenticated();
+  return { login: data.login, name: data.name ?? null, avatar_url: data.avatar_url };
+}

@@ -5,6 +5,12 @@ import crypto from 'crypto';
 import { WebhookPayload, JobType } from 'shared';
 import { initWebSocketServer } from './ws';
 import { queueManager } from './queue';
+import {
+  listRepositories,
+  listWebhooks,
+  registerWebhook,
+  getTokenInfo,
+} from './github';
 
 // ──────────────────────────────────────────────
 // App setup
@@ -145,17 +151,21 @@ app.post(
 
 /**
  * Mock webhook trigger (for local testing without GitHub).
- * Uses express.json() parsed body (default middleware won't be
- * applied to this route since we use express.raw on the real webhook).
+ * Accepts optional { owner, repo, default_branch } in the request body
+ * to target any repository dynamically from the frontend.
  */
-app.post('/api/mock/github', express.json(), (_req: Request, res: Response) => {
+app.post('/api/mock/github', express.json(), (req: Request, res: Response) => {
+  const { owner, repo, default_branch } = req.body ?? {};
+  const fullName = owner && repo ? `${owner}/${repo}` : 'KeshabKayal/schema_swarm1';
+  const branch = default_branch ?? 'main';
+
   const payload: WebhookPayload = {
     action: 'opened',
     repository: {
-      name: 'schema_swarm',
-      full_name: 'KeshabKayal/schema_swarm1',
-      clone_url: 'https://github.com/KeshabKayal/schema_swarm1.git',
-      default_branch: 'main',
+      name: repo ?? 'schema_swarm',
+      full_name: fullName,
+      clone_url: `https://github.com/${fullName}.git`,
+      default_branch: branch,
     },
     sender: {
       login: 'mock-user',
@@ -170,7 +180,7 @@ app.post('/api/mock/github', express.json(), (_req: Request, res: Response) => {
     },
   };
 
-  log('info', 'Received mock webhook trigger');
+  log('info', 'Received mock webhook trigger', { repo: fullName });
 
   const jobType = resolveJobType(payload);
   if (jobType) {
@@ -179,6 +189,71 @@ app.post('/api/mock/github', express.json(), (_req: Request, res: Response) => {
   } else {
     res.status(400).json({ error: 'Could not resolve job type for mock payload' });
   }
+});
+
+// ──────────────────────────────────────────────
+// GitHub Management APIs
+// ──────────────────────────────────────────────
+
+/** List all repositories accessible by the configured GITHUB_TOKEN */
+app.get('/api/github/repos', async (_req: Request, res: Response) => {
+  try {
+    const repos = await listRepositories();
+    res.json({ repos });
+  } catch (err) {
+    log('error', 'Failed to list repos', { error: err instanceof Error ? err.message : 'unknown' });
+    res.status(500).json({ error: 'Failed to fetch repositories' });
+  }
+});
+
+/** Get authenticated user info (validates the token) */
+app.get('/api/github/user', async (_req: Request, res: Response) => {
+  try {
+    const user = await getTokenInfo();
+    res.json(user);
+  } catch (err) {
+    log('error', 'Failed to get user info', { error: err instanceof Error ? err.message : 'unknown' });
+    res.status(500).json({ error: 'Failed to get user info — check GITHUB_TOKEN' });
+  }
+});
+
+/** List webhooks on a specific repo */
+app.get('/api/github/webhooks/:owner/:repo', async (req: Request, res: Response) => {
+  try {
+    const hooks = await listWebhooks(req.params.owner, req.params.repo);
+    res.json({ hooks });
+  } catch (err) {
+    log('error', 'Failed to list webhooks', { error: err instanceof Error ? err.message : 'unknown' });
+    res.status(500).json({ error: 'Failed to list webhooks' });
+  }
+});
+
+/** Register a webhook on a repo */
+app.post('/api/github/webhooks/register', express.json(), async (req: Request, res: Response) => {
+  const { owner, repo, webhookUrl } = req.body ?? {};
+  if (!owner || !repo || !webhookUrl) {
+    res.status(400).json({ error: 'Missing owner, repo, or webhookUrl' });
+    return;
+  }
+  try {
+    const hook = await registerWebhook(owner, repo, webhookUrl, WEBHOOK_SECRET);
+    log('info', 'Webhook registered', { owner, repo, hookId: hook.id });
+    res.json({ success: true, hook });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'unknown';
+    if (msg.includes('Hook already exists')) {
+      res.json({ success: true, alreadyExists: true });
+    } else {
+      log('error', 'Failed to register webhook', { error: msg });
+      res.status(500).json({ error: msg });
+    }
+  }
+});
+
+/** Return the configured Smee URL (read from env or package.json script) */
+app.get('/api/config/smee', (_req: Request, res: Response) => {
+  const smeeUrl = process.env.SMEE_URL ?? 'https://smee.io/KjZMoEJ5hUKZzttI';
+  res.json({ smeeUrl });
 });
 
 // ──────────────────────────────────────────────
