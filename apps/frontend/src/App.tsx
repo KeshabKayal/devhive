@@ -36,31 +36,56 @@ function App() {
   const logsEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const ws = new WebSocket('ws://localhost:3001');
+    let socket: WebSocket | null = null;
+    let reconnectTimeout: number | null = null;
+    let isMounted = true;
 
-    ws.onopen = () => {
-      setLogs((prev) => [...prev, { time: new Date().toLocaleTimeString(), message: 'Connected to backend WebSocket.' }]);
-    };
+    function connect() {
+      if (!isMounted) return;
 
-    ws.onmessage = (event) => {
-      try {
-        const msg = JSON.parse(event.data);
-        if (msg.type === 'agent:status') {
-          setStatus(msg.data.status);
-        } else if (msg.type === 'log') {
-          setLogs((prev) => [...prev, { time: new Date().toLocaleTimeString(), message: msg.data }]);
+      const ws = new WebSocket('ws://localhost:3001');
+      socket = ws;
+
+      ws.onopen = () => {
+        if (!isMounted) return;
+        setLogs((prev) => [...prev, { time: new Date().toLocaleTimeString(), message: 'Connected to backend WebSocket.' }]);
+      };
+
+      ws.onmessage = (event) => {
+        if (!isMounted) return;
+        try {
+          const msg = JSON.parse(event.data);
+          if (msg.type === 'agent:status') {
+            setStatus(msg.data.status);
+          } else if (msg.type === 'log') {
+            setLogs((prev) => [...prev, { time: new Date().toLocaleTimeString(), message: msg.data }]);
+          }
+        } catch (err) {
+          console.error('Error parsing WS message', err);
         }
-      } catch (err) {
-        console.error('Error parsing WS message', err);
-      }
-    };
+      };
 
-    ws.onclose = () => {
-      setLogs((prev) => [...prev, { time: new Date().toLocaleTimeString(), message: 'Disconnected from backend WebSocket.' }]);
-    };
+      ws.onclose = () => {
+        if (!isMounted) return;
+        setLogs((prev) => [...prev, { time: new Date().toLocaleTimeString(), message: 'Disconnected from backend WebSocket. Reconnecting in 3s...' }]);
+        
+        reconnectTimeout = window.setTimeout(() => {
+          connect();
+        }, 3000);
+      };
+
+      ws.onerror = (err) => {
+        console.error('WebSocket error:', err);
+        ws.close();
+      };
+    }
+
+    connect();
 
     return () => {
-      ws.close();
+      isMounted = false;
+      if (socket) socket.close();
+      if (reconnectTimeout) clearTimeout(reconnectTimeout);
     };
   }, []);
 
