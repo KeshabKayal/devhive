@@ -211,6 +211,29 @@ export async function createPullRequest(
   return { number: data.number, url: data.html_url };
 }
 
+/**
+ * Create a new GitHub issue on the specified repository.
+ */
+export async function createIssue(
+  owner: string,
+  repo: string,
+  title: string,
+  body: string,
+  labels?: string[],
+): Promise<{ number: number; url: string }> {
+  const octokit = getOctokit();
+
+  const { data } = await octokit.issues.create({
+    owner,
+    repo,
+    title,
+    body,
+    ...(labels && labels.length > 0 ? { labels } : {}),
+  });
+
+  return { number: data.number, url: data.html_url };
+}
+
 // ──────────────────────────────────────────────
 // Repository discovery
 // ──────────────────────────────────────────────

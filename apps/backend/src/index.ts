@@ -10,6 +10,7 @@ import {
   listWebhooks,
   registerWebhook,
   getTokenInfo,
+  createIssue,
 } from './github';
 
 // ──────────────────────────────────────────────
@@ -247,6 +248,24 @@ app.post('/api/github/webhooks/register', express.json(), async (req: Request, r
       log('error', 'Failed to register webhook', { error: msg });
       res.status(500).json({ error: msg });
     }
+  }
+});
+
+/** Create a new issue on a GitHub repository */
+app.post('/api/github/issues/create', express.json(), async (req: Request, res: Response) => {
+  const { owner, repo, title, body, labels } = req.body ?? {};
+  if (!owner || !repo || !title) {
+    res.status(400).json({ error: 'Missing required fields: owner, repo, title' });
+    return;
+  }
+  try {
+    const issue = await createIssue(owner, repo, title, body ?? '', labels ?? []);
+    log('info', 'Issue created', { owner, repo, issueNumber: issue.number });
+    res.json({ success: true, issue });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'unknown';
+    log('error', 'Failed to create issue', { error: msg });
+    res.status(500).json({ error: msg });
   }
 });
 

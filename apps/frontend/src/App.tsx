@@ -97,6 +97,15 @@ function App() {
   // Settings modal
   const [showSettings, setShowSettings] = useState(false);
 
+  // New Issue modal
+  const [showNewIssue, setShowNewIssue] = useState(false);
+  const [issueTitle, setIssueTitle] = useState('');
+  const [issueBody, setIssueBody] = useState('');
+  const [issueLabels, setIssueLabels] = useState<string[]>([]);
+  const [labelInput, setLabelInput] = useState('');
+  const [issueSubmitting, setIssueSubmitting] = useState(false);
+  const [issueSuccess, setIssueSuccess] = useState<{ number: number; url: string } | null>(null);
+
   // Log filter
   const [logFilter, setLogFilter] = useState<FilterType>('all');
 
@@ -244,6 +253,73 @@ function App() {
       setLogs((prev) => [...prev, { time: new Date().toLocaleTimeString(), message: '❌ Failed to register webhook. Check permissions.' }]);
     }
     setWebhookLoading(false);
+  };
+
+  const handleAddLabel = () => {
+    const trimmed = labelInput.trim();
+    if (trimmed && !issueLabels.includes(trimmed)) {
+      setIssueLabels((prev) => [...prev, trimmed]);
+    }
+    setLabelInput('');
+  };
+
+  const handleRemoveLabel = (label: string) => {
+    setIssueLabels((prev) => prev.filter((l) => l !== label));
+  };
+
+  const handleTogglePresetLabel = (label: string) => {
+    setIssueLabels((prev) =>
+      prev.includes(label) ? prev.filter((l) => l !== label) : [...prev, label],
+    );
+  };
+
+  const handleCreateIssue = async () => {
+    if (!selectedRepo || !issueTitle.trim()) return;
+    setIssueSubmitting(true);
+    setIssueSuccess(null);
+    try {
+      const r = await fetch(`${API}/api/github/issues/create`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          owner: selectedRepo.owner,
+          repo: selectedRepo.name,
+          title: issueTitle.trim(),
+          body: issueBody.trim() || undefined,
+          labels: issueLabels.length > 0 ? issueLabels : undefined,
+        }),
+      });
+      const data = await r.json();
+      if (data.success && data.issue) {
+        setIssueSuccess(data.issue);
+        setLogs((prev) => [
+          ...prev,
+          {
+            time: new Date().toLocaleTimeString(),
+            message: `✅ Issue #${data.issue.number} created on ${selectedRepo.full_name}: ${data.issue.url}`,
+          },
+        ]);
+        // Reset form after short delay so user sees success
+        setTimeout(() => {
+          setIssueTitle('');
+          setIssueBody('');
+          setIssueLabels([]);
+          setIssueSuccess(null);
+          setShowNewIssue(false);
+        }, 3000);
+      } else {
+        setLogs((prev) => [
+          ...prev,
+          { time: new Date().toLocaleTimeString(), message: `❌ Failed to create issue: ${data.error ?? 'Unknown error'}` },
+        ]);
+      }
+    } catch {
+      setLogs((prev) => [
+        ...prev,
+        { time: new Date().toLocaleTimeString(), message: '❌ Failed to create issue. Ensure backend is running.' },
+      ]);
+    }
+    setIssueSubmitting(false);
   };
 
   // ──────────────────────────────────────────
@@ -397,6 +473,18 @@ function App() {
             >
               🚀 Trigger Mock Event
             </button>
+            <button
+              className="btn btn-primary"
+              onClick={() => {
+                setIssueSuccess(null);
+                setShowNewIssue(true);
+              }}
+              disabled={!selectedRepo}
+              id="new-issue-btn"
+              style={{ opacity: selectedRepo ? 1 : 0.5 }}
+            >
+              ➕ New Issue
+            </button>
           </div>
         </div>
 
@@ -430,6 +518,126 @@ function App() {
           <div ref={logsEndRef} />
         </div>
       </main>
+
+      {/* New Issue Modal */}
+      {showNewIssue && (
+        <div className="modal-overlay" onClick={() => setShowNewIssue(false)}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h2 className="modal-title">✏️ New Issue</h2>
+              <button className="modal-close" onClick={() => setShowNewIssue(false)} id="modal-close-btn">
+                ✕
+              </button>
+            </div>
+            <div className="modal-body">
+              {/* Target Repo */}
+              <div className="form-group">
+                <label className="form-label">Repository</label>
+                <div style={{ fontSize: '14px', color: 'var(--text-secondary)', fontWeight: 500 }}>
+                  📦 {selectedRepo?.full_name}
+                </div>
+              </div>
+
+              {/* Title */}
+              <div className="form-group">
+                <label className="form-label" htmlFor="issue-title">Title</label>
+                <input
+                  type="text"
+                  className="form-input"
+                  id="issue-title"
+                  placeholder="e.g., Add helper utility function"
+                  value={issueTitle}
+                  onChange={(e) => setIssueTitle(e.target.value)}
+                  autoFocus
+                />
+              </div>
+
+              {/* Description */}
+              <div className="form-group">
+                <label className="form-label" htmlFor="issue-body">Description</label>
+                <textarea
+                  className="form-textarea"
+                  id="issue-body"
+                  placeholder="Describe the feature, bug, or task in detail..."
+                  value={issueBody}
+                  onChange={(e) => setIssueBody(e.target.value)}
+                />
+              </div>
+
+              {/* Labels */}
+              <div className="form-group">
+                <label className="form-label">Labels</label>
+                <div className="label-presets">
+                  {['bug', 'enhancement', 'documentation', 'good first issue', 'help wanted'].map((preset) => (
+                    <button
+                      key={preset}
+                      className="label-preset"
+                      onClick={() => handleTogglePresetLabel(preset)}
+                      style={issueLabels.includes(preset) ? { borderColor: 'var(--accent-primary)', color: 'var(--accent-primary)', background: 'var(--accent-primary-glow)' } : {}}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+                <div className="label-input-wrapper">
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="Custom label..."
+                    value={labelInput}
+                    onChange={(e) => setLabelInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAddLabel();
+                      }
+                    }}
+                    id="label-input"
+                  />
+                  <button className="btn-add-label" onClick={handleAddLabel}>+ Add</button>
+                </div>
+                {issueLabels.length > 0 && (
+                  <div className="label-tags">
+                    {issueLabels.map((label) => (
+                      <span key={label} className="label-tag">
+                        {label}
+                        <button className="label-tag-remove" onClick={() => handleRemoveLabel(label)}>✕</button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Success */}
+              {issueSuccess && (
+                <div className="form-success">
+                  ✅ Issue #{issueSuccess.number} created!{' '}
+                  <a href={issueSuccess.url} target="_blank" rel="noopener noreferrer">
+                    View on GitHub →
+                  </a>
+                </div>
+              )}
+
+              {/* Actions */}
+              <div className="form-actions">
+                <button className="btn-cancel" onClick={() => setShowNewIssue(false)}>Cancel</button>
+                <button
+                  className="btn-submit"
+                  onClick={handleCreateIssue}
+                  disabled={issueSubmitting || !issueTitle.trim()}
+                  id="submit-issue-btn"
+                >
+                  {issueSubmitting ? (
+                    <><span className="spinner" /> Creating...</>
+                  ) : (
+                    '🚀 Create Issue'
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
