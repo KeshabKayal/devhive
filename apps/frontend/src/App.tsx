@@ -352,7 +352,7 @@ function App() {
           <div className="header-left">
             <div className="logo-icon">⚡</div>
             <div>
-              <h1 className="app-title">Schema Swarm</h1>
+              <h1 className="app-title">DevHive</h1>
               <p className="app-subtitle">Autonomous SDLC Pipeline</p>
             </div>
           </div>

@@ -1,5 +1,5 @@
 {
-  "name": "schema-swarm-sdlc",
+  "name": "devhive-sdlc",
   "version": "1.0.0",
   "private": true,
   "workspaces": [

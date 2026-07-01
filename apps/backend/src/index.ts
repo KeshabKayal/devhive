@@ -157,13 +157,13 @@ app.post(
  */
 app.post('/api/mock/github', express.json(), (req: Request, res: Response) => {
   const { owner, repo, default_branch } = req.body ?? {};
-  const fullName = owner && repo ? `${owner}/${repo}` : 'KeshabKayal/schema_swarm1';
+  const fullName = owner && repo ? `${owner}/${repo}` : 'KeshabKayal/devhive1';
   const branch = default_branch ?? 'main';
 
   const payload: WebhookPayload = {
     action: 'opened',
     repository: {
-      name: repo ?? 'schema_swarm',
+      name: repo ?? 'devhive',
       full_name: fullName,
       clone_url: `https://github.com/${fullName}.git`,
       default_branch: branch,
