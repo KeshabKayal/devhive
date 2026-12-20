@@ -11,12 +11,20 @@ yarn-error.log*
 .env.test.local
 .env.production.local
 *.env
+.env.*
+!.env.example
 
 # Build outputs
 dist/
+*.tsbuildinfo
+coverage/
 build/
 out/
 .next/
+
+# Local tooling
+.vercel/
+.render/
 
 # IDE files
 .vscode/
