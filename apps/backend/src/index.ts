@@ -3,6 +3,8 @@ import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import crypto from 'crypto';
 import { WebhookPayload, JobType } from 'shared';
+import { EnvValidationError, loadEnv, type Env } from './config/env.js';
+import { configureAI } from './ai.js';
 import { initWebSocketServer } from './ws.js';
 import { queueManager } from './queue.js';
 import {
@@ -17,9 +19,23 @@ import {
 // App setup
 // ──────────────────────────────────────────────
 
+// Validate configuration before doing anything else: fail fast with every
+// problem listed, instead of failing later on the first request that needs it.
+let env: Env;
+try {
+  env = loadEnv(process.env);
+} catch (err) {
+  if (err instanceof EnvValidationError) {
+    process.stderr.write(`${err.message}\n`);
+    process.exit(1);
+  }
+  throw err;
+}
+configureAI({ apiKey: env.GEMINI_API_KEY, model: env.GEMINI_MODEL });
+
 const app = express();
-const PORT = process.env.PORT ?? 3001;
-const WEBHOOK_SECRET = process.env.GITHUB_WEBHOOK_SECRET ?? '';
+const PORT = env.PORT;
+const WEBHOOK_SECRET = env.GITHUB_WEBHOOK_SECRET ?? '';
 
 app.use(cors());
 

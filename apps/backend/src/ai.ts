@@ -4,19 +4,21 @@ import { GoogleGenAI } from '@google/genai';
 // Gemini Client Setup
 // ──────────────────────────────────────────────
 
-const apiKey = process.env.GEMINI_API_KEY;
-if (!apiKey) {
-  throw new Error('GEMINI_API_KEY is not set. Please create apps/backend/.env from .env.example');
-}
+let ai: GoogleGenAI | null = null;
+let MODEL = 'gemini-2.5-flash-lite';
 
-const ai = new GoogleGenAI({ apiKey });
-const MODEL = 'gemini-2.5-flash-lite';
+/** Called once at startup with the validated configuration. */
+export function configureAI(options: { apiKey: string; model: string }): void {
+  ai = new GoogleGenAI({ apiKey: options.apiKey });
+  MODEL = options.model;
+}
 
 // ──────────────────────────────────────────────
 // Shared helper
 // ──────────────────────────────────────────────
 
 async function generateText(prompt: string): Promise<string> {
+  if (!ai) throw new Error('AI client not configured: call configureAI() at startup');
   const response = await ai.models.generateContent({
     model: MODEL,
     contents: prompt,

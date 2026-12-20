@@ -1,0 +1,107 @@
+import { describe, expect, it } from 'vitest';
+import { EnvValidationError, loadEnv } from '../src/config/env.js';
+
+const base = {
+  GEMINI_API_KEY: 'test-gemini-key',
+  DATABASE_URL: 'postgres://user:pass@localhost:5432/devhive',
+};
+
+const prod = {
+  ...base,
+  NODE_ENV: 'production',
+  GITHUB_TOKEN: 'github_pat_test',
+  GITHUB_WEBHOOK_SECRET: 'a-webhook-secret-of-decent-length',
+  ADMIN_TOKEN: 'an-admin-token-that-is-long-enough',
+  FRONTEND_URL: 'https://devhive.vercel.app',
+};
+
+function problemsFor(source: Record<string, string | undefined>): string[] {
+  try {
+    loadEnv(source);
+  } catch (err) {
+    expect(err).toBeInstanceOf(EnvValidationError);
+    return (err as EnvValidationError).problems;
+  }
+  return [];
+}
+
+describe('loadEnv', () => {
+  it('accepts a minimal development config and applies defaults', () => {
+    const env = loadEnv(base);
+    expect(env.NODE_ENV).toBe('development');
+    expect(env.PORT).toBe(3001);
+    expect(env.GEMINI_TIMEOUT_MS).toBe(60_000);
+    expect(env.MAX_QUEUE_SIZE).toBe(50);
+    expect(env.FRONTEND_ORIGINS).toEqual(['http://localhost:5173']);
+    expect(env.DATABASE_SSL).toBe('disable');
+    expect(env.allowUnsignedWebhooks).toBe(true);
+  });
+
+  it('reports every missing required variable at once', () => {
+    const problems = problemsFor({});
+    expect(problems).toContain('GEMINI_API_KEY is required');
+    expect(problems).toContain('DATABASE_URL is required');
+  });
+
+  it('refuses to start in production without a webhook secret', () => {
+    const problems = problemsFor({ ...prod, GITHUB_WEBHOOK_SECRET: undefined });
+    expect(problems.some((p) => p.startsWith('GITHUB_WEBHOOK_SECRET'))).toBe(true);
+  });
+
+  it('requires a webhook secret in test mode too (only development may skip verification)', () => {
+    const problems = problemsFor({ ...base, NODE_ENV: 'test' });
+    expect(problems.some((p) => p.startsWith('GITHUB_WEBHOOK_SECRET'))).toBe(true);
+  });
+
+  it('treats an empty string as missing', () => {
+    const problems = problemsFor({ ...prod, GITHUB_WEBHOOK_SECRET: '   ' });
+    expect(problems.some((p) => p.startsWith('GITHUB_WEBHOOK_SECRET'))).toBe(true);
+  });
+
+  it('requires ADMIN_TOKEN, FRONTEND_URL and GITHUB_TOKEN in production', () => {
+    const problems = problemsFor({ ...prod, ADMIN_TOKEN: undefined, FRONTEND_URL: undefined, GITHUB_TOKEN: undefined });
+    expect(problems.map((p) => p.split(' ')[0])).toEqual(
+      expect.arrayContaining(['ADMIN_TOKEN', 'FRONTEND_URL', 'GITHUB_TOKEN']),
+    );
+  });
+
+  it('rejects short secrets and malformed values', () => {
+    const problems = problemsFor({
+      ...prod,
+      ADMIN_TOKEN: 'short',
+      GITHUB_WEBHOOK_SECRET: 'short',
+      FRONTEND_URL: 'devhive.vercel.app',
+      DEMO_REPO: 'not a repo',
+      PORT: 'abc',
+    });
+    const keys = problems.map((p) => p.split(' ')[0]);
+    expect(keys).toEqual(
+      expect.arrayContaining(['ADMIN_TOKEN', 'GITHUB_WEBHOOK_SECRET', 'FRONTEND_URL', 'DEMO_REPO', 'PORT']),
+    );
+  });
+
+  it('parses a valid production config', () => {
+    const env = loadEnv({
+      ...prod,
+      FRONTEND_URL: 'https://devhive.vercel.app/, https://devhive-git-main.vercel.app',
+      RENDER_EXTERNAL_URL: 'https://devhive-api.onrender.com',
+      DEMO_REPO: 'octo/sandbox',
+    });
+    expect(env.isProduction).toBe(true);
+    expect(env.allowUnsignedWebhooks).toBe(false);
+    expect(env.DATABASE_SSL).toBe('require');
+    expect(env.FRONTEND_ORIGINS).toEqual(['https://devhive.vercel.app', 'https://devhive-git-main.vercel.app']);
+    expect(env.PUBLIC_BASE_URL).toBe('https://devhive-api.onrender.com');
+    expect(env.DEMO_REPO).toBe('octo/sandbox');
+  });
+
+  it('never allows unsigned webhooks in development once a secret is set', () => {
+    const env = loadEnv({ ...base, GITHUB_WEBHOOK_SECRET: 'a-webhook-secret-of-decent-length' });
+    expect(env.allowUnsignedWebhooks).toBe(false);
+  });
+
+  it('requires a CA certificate for DATABASE_SSL=verify', () => {
+    const problems = problemsFor({ ...prod, DATABASE_SSL: 'verify' });
+    expect(problems.some((p) => p.startsWith('DATABASE_CA_CERT'))).toBe(true);
+  });
+});
