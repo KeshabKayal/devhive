@@ -30,15 +30,17 @@ export async function runAgentJob(job: QueueJob, { signal, onLlmCall }: AgentCon
   const call = { signal, onCall: onLlmCall };
   const useGitHub = isGitHubConfigured();
   let resultUrl: string | null = null;
+  // Every message is tagged with its repository so the WebSocket layer can redact it for public viewers.
+  const scope = { repo: job.payload.repository.full_name };
 
   const sendStatus = (status: AgentStatusUpdate['status'], message: string) => {
     broadcast({
       type: 'agent:status',
       data: { agentId, jobId: job.id, status, message, timestamp: new Date().toISOString() },
-    });
+    }, scope);
   };
   const sendLog = (message: string) => {
-    broadcast({ type: 'log', data: `[${job.type}] ${message}`, jobId: job.id });
+    broadcast({ type: 'log', data: `[${job.type}] ${message}`, jobId: job.id }, scope);
   };
   const echo = (text: string) => {
     const lines = text.split('\n').filter((l) => l.trim());

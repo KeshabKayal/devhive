@@ -59,7 +59,7 @@ async function main(): Promise<void> {
     logger,
     maxQueueSize: env.MAX_QUEUE_SIZE,
     triggerLabel: env.DEVHIVE_TRIGGER_LABEL,
-    onJobUpdate: (job) => broadcast({ type: 'job:update', data: job }),
+    onJobUpdate: (job) => broadcast({ type: 'job:update', data: job }, { repo: job.repo }),
   });
   const worker = new JobWorker({
     boss,
@@ -90,7 +90,13 @@ async function main(): Promise<void> {
   const server = app.listen(env.PORT, () => {
     logger.info('Backend server listening', { port: env.PORT, nodeEnv: env.NODE_ENV });
   });
-  initWebSocketServer(server);
+  initWebSocketServer(server, {
+    origins: env.FRONTEND_ORIGINS,
+    allowMissingOrigin: env.isDevelopment,
+    adminToken: env.ADMIN_TOKEN,
+    demoRepo: env.DEMO_REPO,
+    logger,
+  });
 
   // ── Graceful shutdown ──────────────────────────
   // Render sends SIGTERM on every deploy. Order matters:

@@ -110,11 +110,17 @@ export interface AgentStatusUpdate {
 // WebSocket Protocol
 // ──────────────────────────────────────────────
 
+/** Server → client. */
 export type WsMessage =
+  | { type: 'hello'; data: { admin: boolean; demoRepo: string | null } }
+  | { type: 'auth:result'; data: { ok: boolean } }
   | { type: 'log'; data: string; jobId?: string }
   | { type: 'agent:status'; data: AgentStatusUpdate }
   | { type: 'job:update'; data: JobSummary };
 
 export type WsMessageType = WsMessage['type'];
+
+/** Client → server. The admin token is sent as a message, never in the URL (URLs end up in logs). */
+export type WsClientMessage = { type: 'auth'; token: string } | { type: 'ping' };
 
 
