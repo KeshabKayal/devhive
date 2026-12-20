@@ -46,12 +46,50 @@ export interface WebhookPayload {
 
 export type JobType = 'auto-pr' | 'code-review' | 'auto-document';
 
+/** Lifecycle of a job as stored in Postgres (devhive.jobs). */
+export type JobStatus = 'queued' | 'running' | 'succeeded' | 'failed';
+
+/** What started the job. */
+export type JobSource = 'webhook' | 'demo' | 'admin';
+
+/** The input an agent works on. */
 export interface QueueJob {
   id: string;
   type: JobType;
+  source: JobSource;
   payload: WebhookPayload;
   createdAt: string;
-  status: 'QUEUED' | 'PROCESSING' | 'DONE' | 'FAILED';
+  /** 1-based attempt number (retries increment it). */
+  attempt: number;
+}
+
+/** Per-job LLM usage. Filled in by the worker; null until the job has called the model. */
+export interface JobMetrics {
+  model: string | null;
+  promptTokens: number | null;
+  completionTokens: number | null;
+  totalTokens: number | null;
+  costUsd: number | null;
+  llmLatencyMs: number | null;
+}
+
+/** Public view of a job, safe to show on the dashboard. */
+export interface JobSummary {
+  id: string;
+  type: JobType;
+  source: JobSource;
+  /** null when the job belongs to a repository that is hidden from public viewers. */
+  repo: string | null;
+  targetNumber: number | null;
+  status: JobStatus;
+  attempts: number;
+  error: string | null;
+  resultUrl: string | null;
+  createdAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+  durationMs: number | null;
+  metrics: JobMetrics;
 }
 
 // ──────────────────────────────────────────────
@@ -72,22 +110,11 @@ export interface AgentStatusUpdate {
 // WebSocket Protocol
 // ──────────────────────────────────────────────
 
-export type WsMessageType = 'agent:status' | 'job:created' | 'job:completed' | 'log';
+export type WsMessage =
+  | { type: 'log'; data: string; jobId?: string }
+  | { type: 'agent:status'; data: AgentStatusUpdate }
+  | { type: 'job:update'; data: JobSummary };
 
-export interface WsMessage {
-  type: WsMessageType;
-  data: AgentStatusUpdate | QueueJob | string;
-}
+export type WsMessageType = WsMessage['type'];
 
-// ──────────────────────────────────────────────
-// Alert System (Discord / Slack)
-// ──────────────────────────────────────────────
 
-export type AlertLevel = 'info' | 'success' | 'error';
-
-export interface AlertPayload {
-  level: AlertLevel;
-  title: string;
-  body: string;
-  timestamp: string;
-}

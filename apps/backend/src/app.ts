@@ -17,13 +17,15 @@ export interface AppDeps {
   env: Env;
   logger: Logger;
   handleWebhook: WebhookHandler;
+  /** Readiness probe (e.g. a database ping). */
+  checkReady?: () => Promise<boolean>;
 }
 
 /**
  * Build the Express application. Has no side effects (no listening, no
  * timers), so tests can drive it with supertest.
  */
-export function createApp({ env, logger, handleWebhook }: AppDeps): Express {
+export function createApp({ env, logger, handleWebhook, checkReady }: AppDeps): Express {
   const app = express();
   app.disable('x-powered-by');
 
@@ -31,6 +33,12 @@ export function createApp({ env, logger, handleWebhook }: AppDeps): Express {
 
   app.get('/api/health', (_req: Request, res: Response) => {
     res.json({ status: 'ok', uptime: process.uptime() });
+  });
+
+  /** Readiness: can we reach the database? */
+  app.get('/api/ready', async (_req: Request, res: Response) => {
+    const ready = checkReady ? await checkReady().catch(() => false) : true;
+    res.status(ready ? 200 : 503).json({ status: ready ? 'ready' : 'unavailable' });
   });
 
   app.use(

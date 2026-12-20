@@ -1,4 +1,5 @@
-import { QueueJob, AgentStatusUpdate } from 'shared';
+import type { QueueJob, AgentStatusUpdate } from 'shared';
+import type { AgentContext, AgentResult } from './jobs/worker.js';
 import { broadcast } from './ws.js';
 import {
   generateCodeForIssue,
@@ -38,8 +39,9 @@ function isGitHubConfigured(): boolean {
 // Agent job runner
 // ──────────────────────────────────────────────
 
-export async function runAgentJob(job: QueueJob): Promise<void> {
-  const agentId = `agent-${job.type}-${Math.floor(Math.random() * 1000)}`;
+export async function runAgentJob(job: QueueJob, { signal }: AgentContext): Promise<AgentResult> {
+  const agentId = `agent-${job.type}-${job.id.slice(0, 8)}`;
+  let resultUrl: string | null = null;
   const useGitHub = isGitHubConfigured();
 
   const sendStatus = (status: AgentStatusUpdate['status'], message: string) => {
@@ -59,6 +61,7 @@ export async function runAgentJob(job: QueueJob): Promise<void> {
     broadcast({
       type: 'log',
       data: `[${job.type}] ${message}`,
+      jobId: job.id,
     });
   };
 
@@ -97,7 +100,9 @@ export async function runAgentJob(job: QueueJob): Promise<void> {
       sendLog(`Analyzing issue: "${title}"`);
       sendLog('Calling Gemini to generate code and PR draft...');
 
+      signal.throwIfAborted();
       const result = await generateCodeForIssue(title, body, comments);
+      signal.throwIfAborted();
 
       sendLog('--- AI Response ---');
       sendLog(`📁 File: ${result.filename}`);
@@ -145,6 +150,7 @@ export async function runAgentJob(job: QueueJob): Promise<void> {
             repository.default_branch,
           );
           sendLog(`🎉 PR created: ${pr.url}`);
+          resultUrl = pr.url;
         } catch (prErr: unknown) {
           const prErrMsg = prErr instanceof Error ? prErr.message : '';
           if (prErrMsg.includes('A pull request already exists')) {
@@ -176,7 +182,9 @@ export async function runAgentJob(job: QueueJob): Promise<void> {
       sendLog(`Reviewing PR: "${title}"`);
       sendLog('Calling Gemini to review code changes...');
 
+      signal.throwIfAborted();
       const aiResponse = await reviewPullRequest(title, body, diff);
+      signal.throwIfAborted();
 
       sendLog('--- AI Review ---');
       for (const line of aiResponse.split('\n')) {
@@ -192,6 +200,7 @@ export async function runAgentJob(job: QueueJob): Promise<void> {
           `## 🤖 DevHive AI Code Review\n\n${aiResponse}`,
         );
         sendLog(`✅ Review posted: ${reviewUrl}`);
+        resultUrl = reviewUrl;
       }
 
     // ── Auto-Documenter Agent ──────────────────
@@ -215,7 +224,9 @@ export async function runAgentJob(job: QueueJob): Promise<void> {
       sendLog(`Documenting merged PR: "${title}"`);
       sendLog('Calling Gemini to generate documentation...');
 
+      signal.throwIfAborted();
       const aiResponse = await generateDocumentation(title, body, diff);
+      signal.throwIfAborted();
 
       sendLog('--- AI Documentation ---');
       for (const line of aiResponse.split('\n')) {
@@ -231,11 +242,13 @@ export async function runAgentJob(job: QueueJob): Promise<void> {
           `## 📚 DevHive Auto-Documentation\n\n${aiResponse}`,
         );
         sendLog(`✅ Documentation posted: ${commentUrl}`);
+        resultUrl = commentUrl;
       }
     }
 
     sendLog('Job completed successfully.');
     sendStatus('SUCCESS', 'Completed job');
+    return { resultUrl };
 
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';

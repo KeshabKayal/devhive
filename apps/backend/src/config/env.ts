@@ -42,6 +42,8 @@ const baseSchema = z.object({
   DATABASE_CA_CERT: optionalString,
   MAX_QUEUE_SIZE: intWithDefault(50),
   MAX_DIFF_CHARS: intWithDefault(12_000, 1_000),
+  /** How long a running job may keep going after SIGTERM before it is aborted and requeued. */
+  SHUTDOWN_GRACE_MS: intWithDefault(25_000, 0),
 
   // Web / access control
   FRONTEND_URL: optionalString,

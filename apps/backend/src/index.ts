@@ -1,12 +1,15 @@
 import 'dotenv/config';
+import { PgBoss } from 'pg-boss';
 import { EnvValidationError, loadEnv, type Env } from './config/env.js';
-import { createLogger } from './logger.js';
+import { createLogger, errorMessage } from './logger.js';
 import { configureAI } from './ai.js';
 import { createApp } from './app.js';
-import { initWebSocketServer } from './ws.js';
-import { queueManager } from './queue.js';
-import { resolveJobType } from './jobs/routing.js';
-import type { WebhookHandler } from './http/webhooks.js';
+import { broadcast, closeWebSocketServer, initWebSocketServer } from './ws.js';
+import { createPool, normalizeConnectionString, sslOptions } from './db/pool.js';
+import { migrate } from './db/migrations.js';
+import { JobService } from './jobs/service.js';
+import { JobWorker } from './jobs/worker.js';
+import { runAgentJob } from './agents.js';
 
 // Validate configuration before doing anything else: fail fast with every
 // problem listed, instead of failing later on the first request that needs it.
@@ -22,28 +25,92 @@ try {
 }
 
 const logger = createLogger({ level: env.LOG_LEVEL, bindings: { service: 'devhive-api' } });
-configureAI({ apiKey: env.GEMINI_API_KEY, model: env.GEMINI_MODEL });
 
-const handleWebhook: WebhookHandler = async ({ event, payload }) => {
-  const jobType = resolveJobType(event, payload);
-  if (!jobType) return { status: 'ignored', reason: `no agent handles ${event}.${payload.action}` };
-  const jobId = queueManager.enqueue(payload, jobType);
-  return { status: 'enqueued', jobId, jobType };
-};
+async function main(): Promise<void> {
+  configureAI({ apiKey: env.GEMINI_API_KEY, model: env.GEMINI_MODEL });
 
-const app = createApp({ env, logger, handleWebhook });
+  // ── Database + queue ───────────────────────────
+  const pool = createPool(env);
+  pool.on('error', (err) => logger.error('Postgres pool error', { error: err.message }));
+  const applied = await migrate(pool);
+  logger.info('Database ready', { migrationsApplied: applied });
 
-const server = app.listen(env.PORT, () => {
-  logger.info('Backend server listening', { port: env.PORT, nodeEnv: env.NODE_ENV });
-});
+  const boss = new PgBoss({
+    connectionString: normalizeConnectionString(env.DATABASE_URL),
+    ssl: sslOptions(env),
+    schema: 'pgboss',
+    max: 3,
+    application_name: 'devhive-queue',
+  });
+  boss.on('error', (err) => logger.error('pg-boss error', { error: err.message }));
+  await boss.start();
 
-initWebSocketServer(server);
+  const jobs = new JobService({
+    pool,
+    boss,
+    logger,
+    maxQueueSize: env.MAX_QUEUE_SIZE,
+    onJobUpdate: (job) => broadcast({ type: 'job:update', data: job }),
+  });
+  const worker = new JobWorker({
+    boss,
+    pool,
+    logger,
+    run: runAgentJob,
+    publish: (id) => jobs.publish(id),
+  });
+  await worker.start();
 
-function shutdown(signal: string) {
-  logger.info('Shutting down', { signal });
-  server.close(() => process.exit(0));
-  setTimeout(() => process.exit(1), 5000).unref();
+  // ── HTTP + WebSocket ───────────────────────────
+  const app = createApp({
+    env,
+    logger,
+    handleWebhook: jobs.handleWebhook,
+    checkReady: async () => (await pool.query('SELECT 1')).rowCount === 1,
+  });
+  const server = app.listen(env.PORT, () => {
+    logger.info('Backend server listening', { port: env.PORT, nodeEnv: env.NODE_ENV });
+  });
+  initWebSocketServer(server);
+
+  // ── Graceful shutdown ──────────────────────────
+  // Render sends SIGTERM on every deploy. Order matters:
+  //   1. stop accepting work (new webhooks get 503 → GitHub can redeliver)
+  //   2. let the running job finish, or abort + requeue it after the grace period
+  //   3. close WebSocket clients (they auto-reconnect to the new instance)
+  //   4. stop pg-boss and close the pool
+  let shuttingDown = false;
+  async function shutdown(signal: string): Promise<void> {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    logger.info('Shutting down', { signal, graceMs: env.SHUTDOWN_GRACE_MS });
+    const hardExit = setTimeout(() => {
+      logger.error('Shutdown timed out; forcing exit');
+      process.exit(1);
+    }, env.SHUTDOWN_GRACE_MS + 15_000);
+    hardExit.unref();
+
+    jobs.stopAccepting();
+    server.close();
+    try {
+      const outcome = await worker.stop(env.SHUTDOWN_GRACE_MS);
+      logger.info('Worker stopped', { outcome });
+      await closeWebSocketServer();
+      server.closeAllConnections();
+      await boss.stop({ graceful: false, close: true, timeout: 5_000 });
+      await pool.end();
+      logger.info('Shutdown complete');
+      process.exit(0);
+    } catch (err) {
+      logger.error('Error during shutdown', { error: errorMessage(err) });
+      process.exit(1);
+    }
+  }
+  process.on('SIGINT', () => void shutdown('SIGINT'));
+  process.on('SIGTERM', () => void shutdown('SIGTERM'));
 }
 
-process.on('SIGINT', () => shutdown('SIGINT'));
-process.on('SIGTERM', () => shutdown('SIGTERM'));
+main().catch((err: unknown) => {
+  logger.error('Startup failed', { error: errorMessage(err) });
+  process.exit(1);
+});
