@@ -3,15 +3,15 @@ import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import crypto from 'crypto';
 import { WebhookPayload, JobType } from 'shared';
-import { initWebSocketServer } from './ws';
-import { queueManager } from './queue';
+import { initWebSocketServer } from './ws.js';
+import { queueManager } from './queue.js';
 import {
   listRepositories,
   listWebhooks,
   registerWebhook,
   getTokenInfo,
   createIssue,
-} from './github';
+} from './github.js';
 
 // ──────────────────────────────────────────────
 // App setup
@@ -219,7 +219,7 @@ app.get('/api/github/user', async (_req: Request, res: Response) => {
 });
 
 /** List webhooks on a specific repo */
-app.get('/api/github/webhooks/:owner/:repo', async (req: Request, res: Response) => {
+app.get('/api/github/webhooks/:owner/:repo', async (req: Request<{ owner: string; repo: string }>, res: Response) => {
   try {
     const hooks = await listWebhooks(req.params.owner, req.params.repo);
     res.json({ hooks });

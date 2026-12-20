@@ -1,10 +1,10 @@
 import { QueueJob, AgentStatusUpdate } from 'shared';
-import { broadcast } from './ws';
+import { broadcast } from './ws.js';
 import {
   generateCodeForIssue,
   reviewPullRequest,
   generateDocumentation,
-} from './ai';
+} from './ai.js';
 import {
   getIssueDetails,
   getPullRequestDiff,
@@ -13,7 +13,7 @@ import {
   createBranch,
   createOrUpdateFile,
   createPullRequest,
-} from './github';
+} from './github.js';
 
 // ──────────────────────────────────────────────
 // Helper: parse "owner/repo" from full_name
@@ -21,6 +21,7 @@ import {
 
 function parseRepo(fullName: string): { owner: string; repo: string } {
   const [owner, repo] = fullName.split('/');
+  if (!owner || !repo) throw new Error(`Invalid repository name: ${fullName}`);
   return { owner, repo };
 }
 

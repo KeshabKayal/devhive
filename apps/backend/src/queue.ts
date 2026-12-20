@@ -1,6 +1,6 @@
 import { QueueJob, WebhookPayload, JobType } from 'shared';
-import { runAgentJob } from './agents';
-import { broadcast } from './ws';
+import { runAgentJob } from './agents.js';
+import { broadcast } from './ws.js';
 
 class InMemoryQueue {
   private queue: QueueJob[] = [];
