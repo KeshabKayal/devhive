@@ -1,316 +1,203 @@
 <p align="center">
+  <a href="https://github.com/KeshabKayal/schema_swarm1/actions/workflows/ci.yml"><img src="https://github.com/KeshabKayal/schema_swarm1/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <img src="https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=fff" alt="TypeScript" />
-  <img src="https://img.shields.io/badge/React_19-087EA4?logo=react&logoColor=fff" alt="React" />
-  <img src="https://img.shields.io/badge/Express-000?logo=express&logoColor=fff" alt="Express" />
+  <img src="https://img.shields.io/badge/Node_22-5FA04E?logo=nodedotjs&logoColor=fff" alt="Node 22" />
+  <img src="https://img.shields.io/badge/React_19-087EA4?logo=react&logoColor=fff" alt="React 19" />
+  <img src="https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=fff" alt="PostgreSQL" />
   <img src="https://img.shields.io/badge/Google_Gemini-886FBF?logo=googlegemini&logoColor=fff" alt="Gemini" />
-  <img src="https://img.shields.io/badge/GitHub_API-181717?logo=github&logoColor=fff" alt="GitHub" />
-  <img src="https://img.shields.io/badge/Vite_8-646CFF?logo=vite&logoColor=fff" alt="Vite" />
-  <img src="https://img.shields.io/badge/WebSocket-010101?logo=socketdotio&logoColor=fff" alt="WebSocket" />
 </p>
 
 # 🐝 DevHive
 
-**Autonomous SDLC Pipeline — from Issue to Deployed PR in under 30 seconds.**
+**AI agents that work a GitHub repository: label an issue and get a pull request, get an AI review on every PR, and get a changelog entry on every merge.**
 
-DevHive is a full-stack AI-powered platform that automates the Software Development Lifecycle using three specialized agents backed by Google Gemini. It listens to real GitHub webhook events and autonomously writes code, reviews pull requests, and generates documentation — with a real-time dashboard to monitor everything as it happens.
+DevHive is a TypeScript monorepo (Express API, React dashboard, shared types) that turns GitHub webhooks into durable background jobs for three Gemini-powered agents. Each webhook is verified with HMAC-SHA256 on the raw body and deduplicated by delivery ID. It is enqueued in Postgres in the same transaction that records it, so nothing is lost or run twice across restarts. The agents write back through the GitHub API behind a path allowlist and prompt-injection guards, and every step streams live to the dashboard over an origin-checked WebSocket.
 
----
+**🔗 Live demo:** _[add your Vercel URL here]_ &nbsp;·&nbsp; **Sandbox repo:** _[add your DEMO_REPO link here]_
 
-## Table of Contents
-
-- [Why DevHive?](#why-devhive)
-- [Architecture](#architecture)
-- [AI Agents](#ai-agents)
-- [Dashboard](#dashboard)
-- [Tech Stack](#tech-stack)
-- [Getting Started](#getting-started)
-- [Environment Variables](#environment-variables)
-- [API Reference](#api-reference)
-- [Project Structure](#project-structure)
-- [Security](#security)
-- [License](#license)
+<p align="center">
+  <!-- Record ~20s: click "Run live demo" → log streams → PR opens → review appears. Save as docs/demo.gif -->
+  <img src="docs/demo.gif" alt="DevHive demo: running the live demo opens a PR that then gets an AI review" width="820" />
+</p>
 
 ---
 
-## Why DevHive?
+## Features
 
-Most developer workflow tools automate _one_ step. DevHive automates the entire loop:
-
-| Without DevHive | With DevHive |
-|---|---|
-| Read issue → think → write code → commit → push → open PR | Issue assigned → **agent handles everything** |
-| Wait for teammate to review PR | PR opened → **instant AI review posted** |
-| Forget to update docs after merge | PR merged → **changelog & docs auto-generated** |
-
-> The result: **~70% less manual workflow overhead** from issue creation to documented, reviewed code.
-
----
+- **🤖 Auto-PR Engineer.** An issue labelled `devhive` becomes a branch, a commit and a pull request.
+- **🔍 AI Code Reviewer.** Every opened or updated PR gets a structured review (assessment, issues, severity), once per pushed commit.
+- **📄 Auto-Documenter.** Every merged PR gets a Keep-a-Changelog entry and README notes.
+- **Live dashboard.** Real-time log stream, agent status and recent activity with duration and token usage. Read-only for visitors, full control with an admin token.
+- **One-click public demo.** "Run live demo" opens a real PR on a sandbox repo, rate-limited per visitor and globally.
+- **Production hardening.** Durable queue with retries and graceful draining, webhook dedupe, Gemini timeouts and backoff, env validation, structured logs, and CI running against a real Postgres.
 
 ## Architecture
 
+```mermaid
+flowchart LR
+    subgraph GitHub
+        GH[Repository events<br/>issues · pull_request]
+        API[(GitHub REST API)]
+    end
+
+    subgraph Render["Render: Node 22 service"]
+        WH["POST /api/webhooks/github<br/>HMAC verify · dedupe"]
+        SVC[JobService<br/>one transaction]
+        W[JobWorker<br/>retries · heartbeat · drain]
+        AG[Agents<br/>path guard · fenced prompts]
+        WS[WebSocket hub<br/>origin check · redaction]
+        REST[REST API<br/>public · admin]
+    end
+
+    subgraph Supabase["Supabase Postgres"]
+        PGB[(pg-boss queue)]
+        DB[(devhive.jobs<br/>webhook_deliveries<br/>llm_calls)]
+    end
+
+    GEM[Google Gemini]
+    UI["React dashboard<br/>(Vercel)"]
+
+    GH -- signed webhook --> WH --> SVC
+    SVC -- "delivery + job + queue entry" --> DB
+    SVC --> PGB
+    PGB --> W --> AG
+    AG -- prompt --> GEM
+    AG -- "branch · commit · PR · review" --> API
+    W -- status + metrics --> DB
+    AG -- events --> WS
+    WS <-->|wss| UI
+    UI -- https --> REST
+    REST --> DB
 ```
-┌─────────────────────────────────────────────────────────────────────┐
-│                           DEVHIVE                                   │
-│                 Autonomous SDLC Pipeline                            │
-├─────────────┬──────────────┬──────────────┬─────────────────────────┤
-│  Frontend   │   Backend    │  Shared Pkg  │   External Services     │
-│  React 19 + │  Express +   │  TypeScript  │                         │
-│  Vite 8     │  WebSocket   │  Types       │  • GitHub API (Octokit) │
-│             │              │              │  • Gemini AI (Google)   │
-│  TSX + CSS  │  TypeScript  │  TypeScript  │  • Smee.io (Tunneling) │
-└─────────────┴──────────────┴──────────────┴─────────────────────────┘
+
+What happens when an issue is labelled:
+
+```mermaid
+sequenceDiagram
+    participant GH as GitHub
+    participant API as DevHive API
+    participant PG as Postgres
+    participant W as Worker
+    participant AI as Gemini
+    participant UI as Dashboard
+
+    GH->>API: issues.labeled (X-Hub-Signature-256, X-GitHub-Delivery)
+    API->>API: verify HMAC over raw body (constant time)
+    API->>PG: BEGIN · insert delivery · insert job (dedupe key) · pg-boss send · COMMIT
+    API-->>GH: 202 Accepted (200 if duplicate)
+    PG-->>W: next job
+    W->>UI: job:update running (WebSocket)
+    W->>AI: system rules + issue as fenced JSON data
+    AI-->>W: JSON with filename, code, prTitle, prBody
+    W->>W: schema-validate · path allowlist
+    W->>GH: create branch · commit file · open PR
+    W->>PG: status, tokens, latency
+    W->>UI: job:update succeeded + PR link
+    GH->>API: pull_request.opened → code-review job (same pipeline)
 ```
 
-### Data Flow
+## Tech decisions
 
-```
-GitHub Event → Smee Tunnel → Express Webhook Handler → HMAC-SHA256 Verification
-    → Job Queue (In-Memory) → Agent Dispatcher → Gemini AI → GitHub Write-Back
-                                         ↓
-                              WebSocket Broadcast → React Dashboard (Real-Time)
-```
-
-1. A GitHub event fires (issue opened, PR submitted, PR merged).
-2. The webhook payload is tunneled through **Smee.io** to your local backend.
-3. The server **verifies the HMAC-SHA256 signature**, resolves the event to a job type, and enqueues it.
-4. The matching AI agent calls **Google Gemini**, generates its output, and writes results back to GitHub via **Octokit**.
-5. Every step is **broadcast over WebSocket** to the React dashboard in real time.
-
----
-
-## AI Agents
-
-### 1. 🤖 Auto-PR Engineer (`auto-pr`)
-
-| | |
+| Decision | Why |
 |---|---|
-| **Trigger** | Issue opened or assigned |
-| **Action** | Reads issue title, body & comments → calls Gemini to generate TypeScript code → creates a new branch → commits the file → opens a Pull Request |
-| **GitHub Ops** | `getIssueDetails` → `createBranch` → `createOrUpdateFile` → `createPullRequest` |
-
-### 2. 🔍 AI Code Reviewer (`code-review`)
-
-| | |
-|---|---|
-| **Trigger** | Pull Request opened or synchronized |
-| **Action** | Fetches the full PR diff (up to 8,000 chars) → calls Gemini for structured code review → posts it as a GitHub PR review comment |
-| **Review Output** | Overall assessment · line-by-line suggestions · positive observations · severity rating (🟢 / 🟡 / 🔴) |
-
-### 3. 📄 Auto-Documenter (`auto-document`)
-
-| | |
-|---|---|
-| **Trigger** | Pull Request merged |
-| **Action** | Fetches merged diff → calls Gemini to generate a changelog entry, README paragraph, and developer notes → posts as a comment on the merged PR |
-| **Coverage** | 100 % of merged PRs get auto-documented |
-
----
-
-## Dashboard
-
-The React frontend provides a real-time command center:
-
-- **Live Log Streaming** — WebSocket-based feed with auto-scroll and auto-reconnect (3 s retry)
-- **Repository Selector** — searchable dropdown loading up to 500 repos with branch & visibility info
-- **Webhook Management** — one-click registration with status badges (Active / Not configured)
-- **Agent Log Filtering** — filter by agent type: All · 🤖 Auto-PR · 🔍 Review · 📄 Docs
-- **In-App Issue Creation** — full modal form with preset labels (bug, enhancement, docs, etc.) and success feedback with a direct GitHub link
-- **Settings Panel** — GitHub token status, Smee URL, AI model, repo count
-- **User Profile Badge** — avatar and username from the authenticated GitHub token
-- **Status Indicator** — color-coded pulse animation (Idle / Working / Success / Error)
-
-### Design
-
-- **Dark theme** with indigo / purple accent gradients
-- **Glassmorphism** headers and modal overlays
-- **5 keyframe animations** — slideDown, fadeIn, scaleIn, pulse, spin
-- **30+ CSS custom properties** — fully tokenized design system
-- **Inter + JetBrains Mono** typography
-- **Responsive** down to 768 px
-- **Zero CSS framework dependencies** — 100 % vanilla CSS
-
----
-
-## Tech Stack
-
-| Layer | Technology | Version |
-|---|---|---|
-| Language | TypeScript | 5 / 6 |
-| Frontend | React | 19.2 |
-| Build Tool | Vite | 8.0 |
-| Backend | Express.js | 4.18 |
-| AI | Google Gemini (`gemini-2.5-flash-lite`) via `@google/genai` | 2.9 |
-| GitHub API | Octokit REST | 22.0 |
-| WebSocket | ws | 8.21 |
-| Webhook Tunneling | Smee.io (`smee-client`) | 5.0 |
-| Monorepo | npm Workspaces | native |
-| Env Management | dotenv | 17.4 |
-
----
-
-## Getting Started
-
-### Prerequisites
-
-- **Node.js** ≥ 18
-- **npm** ≥ 9 (ships with Node 18+)
-- A **Google Gemini API key** ([get one free at Google AI Studio](https://aistudio.google.com/apikey))
-- A **GitHub Personal Access Token** (fine-grained, with _Contents_, _Pull Requests_, _Issues_, and _Webhooks_ permissions)
-
-### 1. Clone & install
-
-```bash
-git clone https://github.com/KeshabKayal/devhive.git
-cd devhive
-npm install          # installs all 3 workspaces
-```
-
-### 2. Configure environment
-
-```bash
-cp apps/backend/.env.example apps/backend/.env
-```
-
-Edit `apps/backend/.env`:
-
-```env
-GEMINI_API_KEY=your-gemini-api-key
-GITHUB_TOKEN=ghp_xxxx
-GITHUB_WEBHOOK_SECRET=your-random-secret
-```
-
-### 3. Build the shared types package
-
-```bash
-npm run build:shared
-```
-
-### 4. Start development servers
-
-Open **two terminals**:
-
-```bash
-# Terminal 1 — Backend (port 3001)
-npm run dev:backend
-
-# Terminal 2 — Frontend (port 5173)
-npm run dev:frontend
-```
-
-### 5. (Optional) Connect real GitHub webhooks
-
-Start the Smee tunnel to receive live webhook events on localhost:
-
-```bash
-cd apps/backend
-npm run smee
-```
-
-Then register the webhook on your target repo via the dashboard or the API:
-
-```bash
-curl -X POST http://localhost:3001/api/github/webhooks/register \
-  -H "Content-Type: application/json" \
-  -d '{"owner":"your-username","repo":"your-repo","webhookUrl":"https://smee.io/YOUR_CHANNEL"}'
-```
-
-### 6. Test without GitHub
-
-Use the mock endpoint to trigger the Auto-PR agent without any real webhook:
-
-```bash
-curl -X POST http://localhost:3001/api/mock/github \
-  -H "Content-Type: application/json" \
-  -d '{"owner":"your-username","repo":"your-repo"}'
-```
-
----
-
-## Environment Variables
-
-| Variable | Required | Description |
-|---|---|---|
-| `GEMINI_API_KEY` | **Yes** | Google Gemini API key from [AI Studio](https://aistudio.google.com/apikey) |
-| `GITHUB_TOKEN` | No* | GitHub fine-grained PAT. Without it, agents run in **AI-only mode** (no GitHub write-back). |
-| `GITHUB_WEBHOOK_SECRET` | No* | HMAC secret for verifying real webhook payloads. Must match the secret configured in GitHub. |
-| `SMEE_URL` | No | Custom Smee channel URL. Defaults to the one in `package.json`. |
-| `PORT` | No | Backend port. Defaults to `3001`. |
-
-> \* Required for full functionality (reading issues, posting reviews, creating PRs).
-
----
-
-## API Reference
-
-| Method | Route | Description |
-|---|---|---|
-| `GET` | `/api/health` | Health check with uptime |
-| `POST` | `/api/webhooks/github` | Real GitHub webhook intake with HMAC-SHA256 verification |
-| `POST` | `/api/mock/github` | Mock webhook trigger for local testing (accepts dynamic `{ owner, repo }`) |
-| `GET` | `/api/github/repos` | List all accessible repositories (paginated, up to 500) |
-| `GET` | `/api/github/user` | Authenticated user info (validates token) |
-| `GET` | `/api/github/webhooks/:owner/:repo` | List webhooks on a repository |
-| `POST` | `/api/github/webhooks/register` | Register a webhook on a repository |
-| `POST` | `/api/github/issues/create` | Create a GitHub issue from the dashboard |
-| `GET` | `/api/config/smee` | Return the configured Smee tunnel URL |
-
-**WebSocket** — `ws://localhost:3001` — broadcasts 4 message types: `agent:status`, `job:created`, `job:completed`, `log`.
-
----
-
-## Project Structure
-
-```
-devhive/
-├── apps/
-│   ├── backend/                    # Express + WebSocket server
-│   │   └── src/
-│   │       ├── index.ts            # Server entry, routes, HMAC verification
-│   │       ├── agents.ts           # Agent orchestrator — dispatches 3 agent types
-│   │       ├── ai.ts               # Gemini AI prompt engineering
-│   │       ├── github.ts           # 12 Octokit functions (read + write)
-│   │       ├── queue.ts            # In-memory job queue with serial processing
-│   │       └── ws.ts               # WebSocket server + broadcast
-│   └── frontend/                   # React + Vite dashboard
-│       └── src/
-│           ├── App.tsx             # Dashboard UI, state, WebSocket, modals
-│           ├── index.css           # Full design system (800+ lines)
-│           └── main.tsx            # React mount point
-├── packages/
-│   └── shared/                     # Shared TypeScript types & interfaces
-│       └── src/
-│           └── index.ts            # 9 interfaces + 4 type aliases
-├── package.json                    # Root monorepo config (npm workspaces)
-└── tsconfig.json                   # Root TypeScript config
-```
-
----
+| **Durable queue (pg-boss on Postgres), not an in-memory array** | Render restarts the process on every deploy, and the free tier sleeps. With an in-memory queue, any job waiting or running at that moment was lost. pg-boss stores jobs in Postgres, retries with backoff, and uses heartbeats so a job from a crashed instance is picked up by the next one. Postgres was already needed for job history, so this adds no new infrastructure (unlike Redis plus BullMQ). |
+| **One transaction for delivery + job + enqueue** | The webhook is acknowledged only after `webhook_deliveries`, `jobs` and the pg-boss entry are committed together (pg-boss `send()` runs on the same client). A failure leaves nothing behind and GitHub's redelivery is processed normally. A success can never be enqueued twice. |
+| **Idempotency at two levels** | `X-GitHub-Delivery` is a primary key, so redeliveries are no-ops. A partial unique index on a per-target dedupe key means *opened + assigned + labeled* for one issue start a single auto-PR, and each pushed commit is reviewed once. |
+| **HMAC-SHA256 on the raw body, `timingSafeEqual`** | Anyone can POST to a public URL. The signature proves the request came from GitHub with the shared secret. It must be computed over the exact bytes received (re-serialized JSON changes whitespace and order). Constant-time comparison avoids leaking how many bytes matched. Malformed signatures return 401, never 500, and verification is only ever skipped in local development without a secret. |
+| **WebSockets for the live log** | Agents emit many small events over tens of seconds. Push beats polling for latency and request count, and a socket gives one channel for logs, status and job updates. Connections are checked against the dashboard's origin. Visitors see full detail only for the demo repo, while admins authenticate over the socket, never in the URL. |
+| **Render for the API, Vercel for the dashboard** | The API needs a long-lived process for WebSockets and the queue worker, which serverless functions can't provide. The dashboard is static and fits a CDN. |
+| **Opt-in label + path allowlist + fenced prompts** | Issue text is attacker-controlled input to an LLM that can write to the repo. The agent only runs on maintainer-labelled issues. Untrusted text is JSON-encoded inside markers with a random boundary, separate from the system instructions. The model's output is schema-validated, and its chosen path must pass an allowlist (no `.github/`, `.env*`, manifests, lockfiles or config). A test runs a malicious issue against a fully compliant fake model to prove nothing outside the allowlist is written. |
+| **Fine-grained PAT scoped to the sandbox repo** | Least privilege for a single-tenant demo: only Contents, Issues, Pull requests and (optionally) Webhooks, on selected repos. A GitHub App is the multi-tenant answer; see [Future work](#future-work). |
+| **Fail-fast env validation (zod)** | A missing secret should stop the deploy with a clear list of problems, not surface later as a 500 or as signature checks silently disabled. |
 
 ## Security
 
-- **HMAC-SHA256 signature verification** on all incoming webhooks using `crypto.timingSafeEqual()` — prevents payload forgery
-- **Environment variable isolation** — all secrets (`GITHUB_TOKEN`, `GEMINI_API_KEY`, `GITHUB_WEBHOOK_SECRET`) live in `.env`, excluded from version control
-- **Graceful degradation** — the system continues in AI-only mode when `GITHUB_TOKEN` is absent (no GitHub write-back, no data leaks)
-- **CORS-enabled** for local development
+- Webhook signatures verified on the raw body with constant-time comparison. The secret is mandatory outside development.
+- Admin routes (create issue, connect webhook, list repos) require `X-Admin-Token`: compared in constant time, throttled on failure, and failing closed when unset. The token is never sent to or stored by the public dashboard.
+- CORS and WebSocket origins restricted to `FRONTEND_URL`. Per-IP API rate limiting. Public demo limited per visitor and per day, enforced in Postgres. Visitor IPs are stored only as keyed hashes.
+- Prompt-injection guards and a write-path allowlist on everything the model produces. Posted comments are size-capped and `@`-mentions defused.
+- Structured JSON logs with secret-looking keys redacted. GitHub errors are mapped to safe messages.
 
----
+## Local setup
 
-## Contributing
+Prerequisites: **Node 22.12+**, **Docker** (for Postgres), a [Gemini API key](https://aistudio.google.com/apikey).
 
-1. Fork the repo
-2. Create a feature branch (`git checkout -b feat/amazing-feature`)
-3. Commit your changes (`git commit -m 'feat: add amazing feature'`)
-4. Push to the branch (`git push origin feat/amazing-feature`)
-5. Open a Pull Request — DevHive will review it for you 😉
+```bash
+git clone https://github.com/KeshabKayal/schema_swarm1.git devhive && cd devhive
+npm install
+docker compose up -d                      # Postgres on localhost:5432
 
----
+cp apps/backend/.env.example apps/backend/.env
+#   set GEMINI_API_KEY. Optional: GITHUB_TOKEN (otherwise AI-only mode),
+#   ADMIN_TOKEN, DEMO_REPO
 
-## License
+npm run build:shared
+npm run dev:backend                       # http://localhost:3001 (migrations run on start)
+npm run dev:frontend                      # http://localhost:5173
+```
 
-This project is open source and available under the [MIT License](LICENSE).
+To receive real GitHub webhooks locally, run `npm run smee -w backend`. It opens a fresh smee.io channel and forwards it to the API; point a test repo's webhook at the printed URL.
 
----
+### Checks
 
-<p align="center">
-  Built with 🤖 + ☕ by <a href="https://github.com/KeshabKayal">Keshab Kayal</a>
-</p>
+```bash
+npm run lint
+npm run typecheck
+npm test                                  # unit tests; integration tests skip without a database
+TEST_DATABASE_URL=postgres://devhive:devhive@localhost:5432/devhive npm test   # + Postgres integration tests
+npm run build
+```
+
+CI runs all of the above on every push and PR, with a Postgres service container.
+
+## Deployment
+
+API on Render (`render.yaml` blueprint), dashboard on Vercel (`apps/frontend/vercel.json`), database on Supabase. The step-by-step checklist, with every value and which dashboard it goes in, is in **[docs/deployment.md](docs/deployment.md)**.
+
+## API
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| `GET` | `/api/health` | public | Liveness (Render health check) |
+| `GET` | `/api/ready` | public | Readiness (database reachable) |
+| `GET` | `/api/config` | public | Demo availability and limits |
+| `GET` | `/api/jobs?limit=` | public* | Recent jobs (*details outside the demo repo hidden unless admin) |
+| `POST` | `/api/demo/run` | public, rate-limited | Run the auto-PR agent on `DEMO_REPO` |
+| `POST` | `/api/webhooks/github` | GitHub (HMAC) | Webhook intake |
+| `GET` | `/api/admin/session` | admin | Validate the admin token |
+| `GET` | `/api/github/user` · `/api/github/repos` | admin | Token identity, accessible repos |
+| `GET` | `/api/github/webhooks/:owner/:repo` | admin | Webhook status for a repo |
+| `POST` | `/api/github/webhooks/register` | admin | Point a repo's webhook at this API |
+| `POST` | `/api/github/issues/create` | admin | Create an issue |
+
+WebSocket (same host, `wss://`): server sends `hello`, `log`, `agent:status`, `job:update`; a client may send `{ "type": "auth", "token": "…" }` to receive the admin stream.
+
+## Project structure
+
+```
+apps/
+  backend/                 Express API, WebSocket hub, pg-boss worker
+    src/
+      config/env.ts        zod-validated configuration
+      http/                webhook intake + HMAC, admin auth, visibility rules
+      jobs/                routing + dedupe keys, transactional enqueue, worker, demo limits
+      db/                  pool (TLS), forward-only migrations
+      ai/                  Gemini client (timeout, backoff, metrics), prompt fencing
+      agents/pathGuard.ts  write-path allowlist
+      agents.ts            the three agents
+      ws.ts                origin-checked, redacting WebSocket hub
+    test/                  vitest unit tests + Postgres integration tests
+  frontend/                React 19 + Vite dashboard
+packages/
+  shared/                  Types shared by API and dashboard (jobs, WebSocket protocol)
+docs/deployment.md         Deployment checklist
+render.yaml                Render blueprint
+```
+
+## Future work
+
+- **GitHub App instead of a PAT.** Per-installation, short-lived tokens and multi-repo/multi-tenant support. Permissions: Contents (R/W), Issues (R/W), Pull requests (R/W), Metadata (R). Events: Issues, Pull request. Webhook URL: `https://<api>/api/webhooks/github` with the app's webhook secret. Requires `@octokit/auth-app` and replacing the per-repo webhook registration with the app's single webhook.
+- **Evaluation harness.** A fixed set of issues and PRs with expected outcomes, to compare prompts and models on quality, cost and latency. Per-call tokens and latency are already recorded in `devhive.llm_calls`.
+- **Repository context retrieval.** Feed relevant existing files to the auto-PR agent instead of only the issue text.
+- **Inline review suggestions.** Post line-level review comments and `suggestion` blocks instead of a single summary.
+- **Metrics dashboard.** Cost per job (token pricing per model), success rate, p50/p95 latency.
