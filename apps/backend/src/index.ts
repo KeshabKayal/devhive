@@ -9,6 +9,8 @@ import { createPool, normalizeConnectionString, sslOptions } from './db/pool.js'
 import { migrate } from './db/migrations.js';
 import { JobService } from './jobs/service.js';
 import { JobWorker } from './jobs/worker.js';
+import { DemoService } from './jobs/demo.js';
+import { jobStore } from './jobs/store.js';
 import { runAgentJob } from './agents.js';
 
 // Validate configuration before doing anything else: fail fast with every
@@ -68,12 +70,22 @@ async function main(): Promise<void> {
   });
   await worker.start();
 
+  const demo = new DemoService({
+    jobs,
+    repo: env.DEMO_REPO,
+    branch: env.DEMO_REPO_BRANCH,
+    perIpPerHour: env.DEMO_RATE_PER_IP_HOUR,
+    perDay: env.DEMO_RATE_GLOBAL_DAY,
+  });
+
   // ── HTTP + WebSocket ───────────────────────────
   const app = createApp({
     env,
     logger,
     handleWebhook: jobs.handleWebhook,
     checkReady: async () => (await pool.query('SELECT 1')).rowCount === 1,
+    listJobs: (limit) => jobStore.listRecent(pool, limit),
+    runDemo: demo.enabled ? (ipHash, opts) => demo.run(ipHash, opts) : undefined,
   });
   const server = app.listen(env.PORT, () => {
     logger.info('Backend server listening', { port: env.PORT, nodeEnv: env.NODE_ENV });

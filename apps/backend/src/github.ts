@@ -243,7 +243,7 @@ export async function createIssue(
 // ──────────────────────────────────────────────
 
 /**
- * List all repositories accessible by the configured GITHUB_TOKEN.
+ * List the repositories the configured token can access (scope the PAT to the demo repos).
  */
 export async function listRepositories(): Promise<
   Array<{ full_name: string; name: string; owner: string; default_branch: string; private: boolean }>
@@ -303,7 +303,7 @@ export async function listWebhooks(
 }
 
 /**
- * Register a webhook on a repository pointing to the given smee/target URL.
+ * Register a webhook on a repository pointing at this API.
  */
 export async function registerWebhook(
   owner: string,

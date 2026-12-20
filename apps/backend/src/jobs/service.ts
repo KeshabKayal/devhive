@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import type { PgBoss } from 'pg-boss';
 import type { JobSource, JobSummary, JobType, WebhookPayload } from 'shared';
-import { withTransaction } from '../db/pool.js';
+import { withTransaction, type Queryable } from '../db/pool.js';
 import type { Logger } from '../logger.js';
 import type { IncomingWebhook, WebhookOutcome } from '../http/webhooks.js';
 import { jobStore } from './store.js';
@@ -17,12 +17,23 @@ export interface EnqueueRequest {
   dedupeKey: string | null;
   delivery?: { id: string; event: string };
   requesterIpHash?: string | null;
+  /**
+   * Extra admission check run inside the enqueue transaction (e.g. demo rate
+   * limits). Return null to admit, or a denial.
+   */
+  admit?: (db: Queryable) => Promise<AdmissionDenied | null>;
+}
+
+export interface AdmissionDenied {
+  reason: string;
+  retryAfterSeconds: number;
 }
 
 export type EnqueueResult =
   | { status: 'enqueued'; jobId: string }
   | { status: 'duplicate'; reason: string; jobId: string | null }
-  | { status: 'rejected'; reason: string };
+  | { status: 'rejected'; reason: string }
+  | { status: 'limited'; reason: string; retryAfterSeconds: number };
 
 export interface JobServiceOptions {
   pool: pg.Pool;
@@ -75,6 +86,11 @@ export class JobService {
       if ((await jobStore.countActive(client)) >= maxQueueSize) {
         // Throwing rolls back the delivery row too, so a redelivery is not treated as a duplicate.
         throw new QueueFullError(maxQueueSize);
+      }
+
+      if (req.admit) {
+        const denied = await req.admit(client);
+        if (denied) return { status: 'limited', ...denied };
       }
 
       const inserted = await jobStore.insertJob(client, {
@@ -135,7 +151,9 @@ export class JobService {
       dedupeKey: dedupeKeyFor(type, hook.payload),
       delivery: { id: hook.deliveryId, event: hook.event },
     });
-    return result.status === 'enqueued' ? { status: 'enqueued', jobId: result.jobId, jobType: type } : result;
+    if (result.status === 'enqueued') return { status: 'enqueued', jobId: result.jobId, jobType: type };
+    if (result.status === 'limited') return { status: 'rejected', reason: result.reason };
+    return result;
   };
 
   async publish(jobId: string): Promise<void> {

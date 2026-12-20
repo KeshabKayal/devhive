@@ -267,3 +267,71 @@ describe.skipIf(!url)('durable job queue (Postgres + pg-boss)', () => {
     expect((await jobStatus(res.jobId))?.status).toBe('succeeded');
   });
 });
+
+describe.skipIf(!url)('demo rate limits (Postgres)', () => {
+  let pool: pg.Pool;
+  let boss: PgBoss;
+
+  beforeAll(async () => {
+    pool = new pg.Pool({ connectionString: url, max: 5 });
+    await migrate(pool);
+    boss = new PgBoss({ connectionString: url, schema: 'pgboss_test', max: 2 });
+    boss.on('error', () => {});
+    await boss.start();
+    await boss.createQueue(QUEUE_NAME).catch(() => {});
+  });
+
+  beforeEach(async () => {
+    await pool.query('TRUNCATE devhive.llm_calls, devhive.webhook_deliveries, devhive.jobs CASCADE');
+  });
+
+  afterAll(async () => {
+    await boss.stop({ graceful: false, close: true, timeout: 2_000 }).catch(() => {});
+    await pool.end();
+  });
+
+  const demoService = async (perIpPerHour: number, perDay: number) => {
+    const { DemoService } = await import('../../src/jobs/demo.js');
+    const jobs = new JobService({ pool, boss, logger: silentLogger, maxQueueSize: 100 });
+    return new DemoService({ jobs, repo: 'octo/sandbox', branch: 'main', perIpPerHour, perDay });
+  };
+
+  it('allows 3 runs per IP per hour, then returns a retry-after', async () => {
+    const demo = await demoService(3, 20);
+    const results = [];
+    for (let i = 0; i < 4; i++) results.push(await demo.run('ip-a'));
+    expect(results.slice(0, 3).every((r) => r.status === 'enqueued')).toBe(true);
+    expect(results[3]).toMatchObject({ status: 'limited' });
+    const limited = results[3] as { retryAfterSeconds: number };
+    expect(limited.retryAfterSeconds).toBeGreaterThan(3500);
+    expect(limited.retryAfterSeconds).toBeLessThanOrEqual(3600);
+    // A different visitor is unaffected.
+    expect((await demo.run('ip-b')).status).toBe('enqueued');
+  });
+
+  it('enforces the global daily cap across visitors', async () => {
+    const demo = await demoService(3, 5);
+    const statuses = [];
+    for (let i = 0; i < 7; i++) statuses.push((await demo.run(`ip-${i}`)).status);
+    expect(statuses).toEqual(['enqueued', 'enqueued', 'enqueued', 'enqueued', 'enqueued', 'limited', 'limited']);
+  });
+
+  it('holds under concurrent requests (advisory lock)', async () => {
+    const demo = await demoService(3, 20);
+    const results = await Promise.all(Array.from({ length: 10 }, () => demo.run('ip-burst')));
+    expect(results.filter((r) => r.status === 'enqueued')).toHaveLength(3);
+  });
+
+  it('counts runs from before a restart (limits are durable)', async () => {
+    await (await demoService(3, 20)).run('ip-r');
+    await (await demoService(3, 20)).run('ip-r');
+    await (await demoService(3, 20)).run('ip-r');
+    expect((await (await demoService(3, 20)).run('ip-r')).status).toBe('limited');
+  });
+
+  it('lets admins bypass the limits', async () => {
+    const demo = await demoService(1, 1);
+    await demo.run('ip-x');
+    expect((await demo.run('ip-x', { bypassLimits: true })).status).toBe('enqueued');
+  });
+});

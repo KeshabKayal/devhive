@@ -57,6 +57,7 @@ const baseSchema = z.object({
     emptyToUndefined,
     z.string().regex(REPO_RE, 'must look like owner/repo').optional(),
   ),
+  DEMO_REPO_BRANCH: z.preprocess(emptyToUndefined, z.string().default('main')),
   DEMO_RATE_PER_IP_HOUR: intWithDefault(3),
   DEMO_RATE_GLOBAL_DAY: intWithDefault(20),
 });

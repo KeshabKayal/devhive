@@ -1,17 +1,21 @@
-import express, { type Express, type NextFunction, type Request, type Response } from 'express';
+import express, { Router, type Express, type NextFunction, type Request, type Response } from 'express';
 import cors from 'cors';
-import type { WebhookPayload } from 'shared';
+import { rateLimit } from 'express-rate-limit';
+import { z } from 'zod';
+import type { JobSummary } from 'shared';
 import type { Env } from './config/env.js';
 import type { Logger } from './logger.js';
 import { errorMessage } from './logger.js';
 import { createWebhookRouter, type WebhookHandler } from './http/webhooks.js';
-import {
-  listRepositories,
-  listWebhooks,
-  registerWebhook,
-  getTokenInfo,
-  createIssue,
-} from './github.js';
+import { hashIp, isAdminRequest, requireAdmin } from './http/auth.js';
+import { publicJobView } from './http/visibility.js';
+import type { DemoResult } from './jobs/demo.js';
+import * as githubApi from './github.js';
+
+export type GitHubAdminApi = Pick<
+  typeof githubApi,
+  'listRepositories' | 'getTokenInfo' | 'listWebhooks' | 'registerWebhook' | 'createIssue'
+>;
 
 export interface AppDeps {
   env: Env;
@@ -19,28 +23,76 @@ export interface AppDeps {
   handleWebhook: WebhookHandler;
   /** Readiness probe (e.g. a database ping). */
   checkReady?: () => Promise<boolean>;
+  listJobs?: (limit: number) => Promise<JobSummary[]>;
+  runDemo?: (ipHash: string, opts: { bypassLimits: boolean }) => Promise<DemoResult>;
+  github?: GitHubAdminApi;
+}
+
+const NAME_RE = /^[A-Za-z0-9_.-]{1,100}$/;
+const repoRef = z.object({ owner: z.string().regex(NAME_RE), repo: z.string().regex(NAME_RE) });
+const createIssueBody = repoRef.extend({
+  title: z.string().trim().min(1).max(256),
+  body: z.string().max(20_000).optional(),
+  labels: z.array(z.string().trim().min(1).max(50)).max(10).optional(),
+});
+
+/** Map GitHub API failures to a status + message safe to show in the dashboard. */
+function githubFailure(res: Response, logger: Logger, action: string, err: unknown): void {
+  const status = (err as { status?: number })?.status;
+  logger.error(`GitHub API call failed: ${action}`, { status, error: errorMessage(err) });
+  if (status === 404) res.status(404).json({ error: 'Not found, or the token has no access to it' });
+  else if (status === 401) res.status(502).json({ error: 'GitHub rejected the configured token' });
+  else if (status === 403) res.status(502).json({ error: 'The token lacks permission for this action' });
+  else if (status === 422) res.status(422).json({ error: 'GitHub rejected the request as invalid' });
+  else res.status(502).json({ error: `Failed to ${action}` });
 }
 
 /**
  * Build the Express application. Has no side effects (no listening, no
  * timers), so tests can drive it with supertest.
+ *
+ * Access model:
+ *   public  – health, config, recent jobs (redacted outside DEMO_REPO), demo run (rate limited)
+ *   GitHub  – POST /api/webhooks/github (HMAC-verified)
+ *   admin   – everything that reads private data or writes to GitHub (X-Admin-Token)
  */
-export function createApp({ env, logger, handleWebhook, checkReady }: AppDeps): Express {
+export function createApp(deps: AppDeps): Express {
+  const { env, logger, handleWebhook, checkReady } = deps;
+  const github = deps.github ?? githubApi;
   const app = express();
+
   app.disable('x-powered-by');
+  // Render terminates TLS in front of the app; trust its X-Forwarded-For so req.ip is the client.
+  app.set('trust proxy', env.TRUST_PROXY);
 
-  app.use(cors());
-
-  app.get('/api/health', (_req: Request, res: Response) => {
-    res.json({ status: 'ok', uptime: process.uptime() });
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('X-Frame-Options', 'DENY');
+    next();
   });
 
-  /** Readiness: can we reach the database? */
-  app.get('/api/ready', async (_req: Request, res: Response) => {
+  // Browsers may only call the API from the dashboard's origin(s). Requests
+  // without an Origin header (GitHub, curl) are not subject to CORS.
+  app.use(
+    cors({
+      origin: (origin, cb) => cb(null, !origin || env.FRONTEND_ORIGINS.includes(origin)),
+      methods: ['GET', 'POST'],
+      allowedHeaders: ['Content-Type', 'X-Admin-Token', 'Authorization'],
+      maxAge: 600,
+    }),
+  );
+
+  // ── Health ──────────────────────────────────────
+  app.get('/api/health', (_req, res) => {
+    res.json({ status: 'ok', uptime: process.uptime() });
+  });
+  app.get('/api/ready', async (_req, res) => {
     const ready = checkReady ? await checkReady().catch(() => false) : true;
     res.status(ready ? 200 : 503).json({ status: ready ? 'ready' : 'unavailable' });
   });
 
+  // ── GitHub webhooks (signed; not rate limited per IP) ──
   app.use(
     createWebhookRouter({
       secret: env.GITHUB_WEBHOOK_SECRET,
@@ -50,102 +102,170 @@ export function createApp({ env, logger, handleWebhook, checkReady }: AppDeps): 
     }),
   );
 
-  /** Mock webhook trigger (for local testing without GitHub). */
-  app.post('/api/mock/github', express.json(), async (req: Request, res: Response) => {
-    const { owner, repo, default_branch } = req.body ?? {};
-    const fullName = owner && repo ? `${owner}/${repo}` : 'KeshabKayal/devhive1';
-    const payload: WebhookPayload = {
-      action: 'opened',
-      repository: {
-        name: repo ?? 'devhive',
-        full_name: fullName,
-        clone_url: `https://github.com/${fullName}.git`,
-        default_branch: default_branch ?? 'main',
+  // Everything below is browser-facing.
+  app.use(
+    '/api',
+    rateLimit({ windowMs: 15 * 60_000, limit: 300, standardHeaders: 'draft-8', legacyHeaders: false }),
+  );
+
+  // ── Public, read-only ───────────────────────────
+  app.get('/api/config', (_req, res) => {
+    res.json({
+      demo: {
+        enabled: Boolean(env.DEMO_REPO && deps.runDemo),
+        repo: env.DEMO_REPO ?? null,
+        perIpPerHour: env.DEMO_RATE_PER_IP_HOUR,
+        perDay: env.DEMO_RATE_GLOBAL_DAY,
       },
-      sender: { login: 'mock-user', id: 12345 },
-      issue: {
-        number: 42,
-        title: 'Mock Issue for Auto-PR',
-        body: 'Please implement a mock issue.',
-        labels: [],
-        assignees: [{ login: 'mock-user', id: 12345 }],
-      },
-    };
-    const outcome = await handleWebhook({ deliveryId: `mock-${Date.now()}`, event: 'issues', payload });
-    if (outcome.status === 'enqueued') {
-      res.status(200).json({ status: 'enqueued', jobType: outcome.jobType });
-    } else {
-      res.status(400).json({ error: outcome.reason });
-    }
+      triggerLabel: env.DEVHIVE_TRIGGER_LABEL,
+    });
   });
 
-  app.get('/api/github/repos', async (_req: Request, res: Response) => {
+  app.get('/api/jobs', async (req, res) => {
+    if (!deps.listJobs) {
+      res.json({ jobs: [] });
+      return;
+    }
+    const limit = Math.min(Math.max(Number(req.query.limit) || 25, 1), 100);
     try {
-      res.json({ repos: await listRepositories() });
+      const jobs = await deps.listJobs(limit);
+      const admin = isAdminRequest(req, env.ADMIN_TOKEN);
+      res.json({ jobs: admin ? jobs : jobs.map((j) => publicJobView(j, env.DEMO_REPO)) });
     } catch (err) {
-      logger.error('Failed to list repos', { error: errorMessage(err) });
-      res.status(500).json({ error: 'Failed to fetch repositories' });
+      logger.error('Failed to list jobs', { error: errorMessage(err) });
+      res.status(500).json({ error: 'Failed to load jobs' });
     }
   });
 
-  app.get('/api/github/user', async (_req: Request, res: Response) => {
+  // ── Public demo (rate limited per IP and globally, enforced in Postgres) ──
+  app.post(
+    '/api/demo/run',
+    rateLimit({ windowMs: 60_000, limit: 5, standardHeaders: 'draft-8', legacyHeaders: false }),
+    async (req, res) => {
+      if (!deps.runDemo || !env.DEMO_REPO) {
+        res.status(404).json({ error: 'The demo is not enabled on this deployment' });
+        return;
+      }
+      const admin = isAdminRequest(req, env.ADMIN_TOKEN);
+      const ipHash = hashIp(req.ip ?? 'unknown', env.ADMIN_TOKEN ?? env.GEMINI_API_KEY);
+      try {
+        const result = await deps.runDemo(ipHash, { bypassLimits: admin });
+        switch (result.status) {
+          case 'enqueued':
+            res.status(202).json({ status: 'enqueued', jobId: result.jobId, repo: env.DEMO_REPO });
+            return;
+          case 'limited':
+            res.setHeader('Retry-After', String(result.retryAfterSeconds));
+            res.status(429).json({ error: result.reason, retryAfterSeconds: result.retryAfterSeconds });
+            return;
+          case 'rejected':
+            res.status(503).json({ error: result.reason });
+            return;
+          case 'disabled':
+            res.status(404).json({ error: result.reason });
+            return;
+          case 'duplicate':
+            res.status(409).json({ error: result.reason });
+            return;
+        }
+      } catch (err) {
+        logger.error('Demo run failed', { error: errorMessage(err) });
+        res.status(500).json({ error: 'Failed to start the demo' });
+      }
+    },
+  );
+
+  // ── Admin ───────────────────────────────────────
+  const admin = Router();
+  const ADMIN_PATHS = ['/admin', '/github'];
+  admin.use(
+    ADMIN_PATHS,
+    // Throttle failed token guesses (successful requests don't count).
+    rateLimit({ windowMs: 15 * 60_000, limit: 20, skipSuccessfulRequests: true, standardHeaders: 'draft-8', legacyHeaders: false }),
+    requireAdmin(env.ADMIN_TOKEN),
+    express.json({ limit: '64kb' }),
+  );
+
+  admin.get('/admin/session', (_req, res) => {
+    res.json({ admin: true });
+  });
+
+  admin.get('/github/user', async (_req, res) => {
     try {
-      res.json(await getTokenInfo());
+      res.json(await github.getTokenInfo());
     } catch (err) {
-      logger.error('Failed to get user info', { error: errorMessage(err) });
-      res.status(500).json({ error: 'Failed to get user info — check GITHUB_TOKEN' });
+      githubFailure(res, logger, 'get token info', err);
     }
   });
 
-  app.get('/api/github/webhooks/:owner/:repo', async (req: Request<{ owner: string; repo: string }>, res: Response) => {
+  admin.get('/github/repos', async (_req, res) => {
     try {
-      res.json({ hooks: await listWebhooks(req.params.owner, req.params.repo) });
+      res.json({ repos: await github.listRepositories() });
     } catch (err) {
-      logger.error('Failed to list webhooks', { error: errorMessage(err) });
-      res.status(500).json({ error: 'Failed to list webhooks' });
+      githubFailure(res, logger, 'list repositories', err);
     }
   });
 
-  app.post('/api/github/webhooks/register', express.json(), async (req: Request, res: Response) => {
-    const { owner, repo, webhookUrl } = req.body ?? {};
-    if (!owner || !repo || !webhookUrl) {
-      res.status(400).json({ error: 'Missing owner, repo, or webhookUrl' });
+  admin.get('/github/webhooks/:owner/:repo', async (req: Request<{ owner: string; repo: string }>, res) => {
+    const ref = repoRef.safeParse(req.params);
+    if (!ref.success) {
+      res.status(400).json({ error: 'Invalid owner or repo' });
       return;
     }
     try {
-      const hook = await registerWebhook(owner, repo, webhookUrl, env.GITHUB_WEBHOOK_SECRET ?? '');
-      logger.info('Webhook registered', { owner, repo, hookId: hook.id });
+      const hooks = await github.listWebhooks(ref.data.owner, ref.data.repo);
+      const target = env.PUBLIC_BASE_URL ? `${env.PUBLIC_BASE_URL}/api/webhooks/github` : null;
+      res.json({ hooks, target, connected: hooks.some((h) => h.active && h.url === target) });
+    } catch (err) {
+      githubFailure(res, logger, 'list webhooks', err);
+    }
+  });
+
+  /** Point a repository's webhook at this API (URL decided server-side). */
+  admin.post('/github/webhooks/register', async (req, res) => {
+    const ref = repoRef.safeParse(req.body);
+    if (!ref.success) {
+      res.status(400).json({ error: 'Body must include valid owner and repo' });
+      return;
+    }
+    if (!env.PUBLIC_BASE_URL || !env.GITHUB_WEBHOOK_SECRET) {
+      res.status(400).json({ error: 'PUBLIC_API_URL and GITHUB_WEBHOOK_SECRET must be configured first' });
+      return;
+    }
+    const url = `${env.PUBLIC_BASE_URL}/api/webhooks/github`;
+    try {
+      const hook = await github.registerWebhook(ref.data.owner, ref.data.repo, url, env.GITHUB_WEBHOOK_SECRET);
+      logger.info('Webhook registered', { ...ref.data, hookId: hook.id });
       res.json({ success: true, hook });
     } catch (err) {
-      const msg = errorMessage(err);
-      if (msg.includes('Hook already exists')) {
+      if (errorMessage(err).includes('Hook already exists')) {
         res.json({ success: true, alreadyExists: true });
-      } else {
-        logger.error('Failed to register webhook', { error: msg });
-        res.status(500).json({ error: msg });
+        return;
       }
+      githubFailure(res, logger, 'register webhook', err);
     }
   });
 
-  app.post('/api/github/issues/create', express.json(), async (req: Request, res: Response) => {
-    const { owner, repo, title, body, labels } = req.body ?? {};
-    if (!owner || !repo || !title) {
-      res.status(400).json({ error: 'Missing required fields: owner, repo, title' });
+  admin.post('/github/issues/create', async (req, res) => {
+    const input = createIssueBody.safeParse(req.body);
+    if (!input.success) {
+      res.status(400).json({ error: 'Invalid issue: owner, repo and title are required' });
       return;
     }
+    const { owner, repo, title, body, labels } = input.data;
     try {
-      const issue = await createIssue(owner, repo, title, body ?? '', labels ?? []);
+      const issue = await github.createIssue(owner, repo, title, body ?? '', labels ?? []);
       logger.info('Issue created', { owner, repo, issueNumber: issue.number });
       res.json({ success: true, issue });
     } catch (err) {
-      const msg = errorMessage(err);
-      logger.error('Failed to create issue', { error: msg });
-      res.status(500).json({ error: msg });
+      githubFailure(res, logger, 'create issue', err);
     }
   });
 
-  app.get('/api/config/smee', (_req: Request, res: Response) => {
-    res.json({ smeeUrl: process.env.SMEE_URL ?? 'https://smee.io/KjZMoEJ5hUKZzttI' });
+  app.use('/api', admin);
+
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'Not found' });
   });
 
   app.use((err: Error & { status?: number; type?: string }, _req: Request, res: Response, _next: NextFunction) => {
