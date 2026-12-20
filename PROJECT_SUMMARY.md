@@ -2,7 +2,7 @@
 
 ## 🎯 One-Line Summary
 
-> **Built a full-stack autonomous SDLC pipeline that uses 3 AI agents (powered by Google Gemini) to automatically generate Pull Requests, review code, and produce documentation in response to real-time GitHub webhook events — eliminating ~70% of manual developer workflow overhead.**
+> **Built a full-stack autonomous SDLC pipeline that uses 3 AI agents (powered by Google Gemini) to automatically generate Pull Requests, review code, and produce documentation in response to real-time GitHub webhook events.**
 
 ---
 
