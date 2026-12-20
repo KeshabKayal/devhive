@@ -6,7 +6,7 @@ class InMemoryQueue {
   private queue: QueueJob[] = [];
   private processing: boolean = false;
 
-  public enqueue(payload: WebhookPayload, type: JobType) {
+  public enqueue(payload: WebhookPayload, type: JobType): string {
     const job: QueueJob = {
       id: `job-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
       type,
@@ -23,6 +23,7 @@ class InMemoryQueue {
     });
 
     this.processNext();
+    return job.id;
   }
 
   private async processNext() {
