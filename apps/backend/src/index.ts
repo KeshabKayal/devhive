@@ -32,6 +32,7 @@ async function main(): Promise<void> {
     model: env.GEMINI_MODEL,
     timeoutMs: env.GEMINI_TIMEOUT_MS,
     maxRetries: env.GEMINI_MAX_RETRIES,
+    maxDiffChars: env.MAX_DIFF_CHARS,
   });
 
   // ── Database + queue ───────────────────────────
@@ -55,6 +56,7 @@ async function main(): Promise<void> {
     boss,
     logger,
     maxQueueSize: env.MAX_QUEUE_SIZE,
+    triggerLabel: env.DEVHIVE_TRIGGER_LABEL,
     onJobUpdate: (job) => broadcast({ type: 'job:update', data: job }),
   });
   const worker = new JobWorker({

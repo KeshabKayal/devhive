@@ -1,12 +1,8 @@
-import type { QueueJob, AgentStatusUpdate } from 'shared';
-import type { AgentContext, AgentResult } from './jobs/worker.js';
+import type { AgentStatusUpdate, QueueJob } from 'shared';
 import { broadcast } from './ws.js';
+import { generateCodeForIssue, reviewPullRequest, generateDocumentation } from './ai.js';
 import {
-  generateCodeForIssue,
-  reviewPullRequest,
-  generateDocumentation,
-} from './ai.js';
-import {
+  isGitHubConfigured,
   getIssueDetails,
   getPullRequestDiff,
   postIssueComment,
@@ -15,246 +11,167 @@ import {
   createOrUpdateFile,
   createPullRequest,
 } from './github.js';
+import { checkWritablePath } from './agents/pathGuard.js';
+import { NonRetryableError } from './errors.js';
+import { errorMessage } from './logger.js';
+import type { AgentContext, AgentResult } from './jobs/worker.js';
 
-// ──────────────────────────────────────────────
-// Helper: parse "owner/repo" from full_name
-// ──────────────────────────────────────────────
+/** Lines of model output echoed to the live log (the full text goes to GitHub). */
+const MAX_ECHO_LINES = 60;
 
 function parseRepo(fullName: string): { owner: string; repo: string } {
   const [owner, repo] = fullName.split('/');
-  if (!owner || !repo) throw new Error(`Invalid repository name: ${fullName}`);
+  if (!owner || !repo) throw new NonRetryableError(`Invalid repository name: ${fullName}`);
   return { owner, repo };
 }
 
-// ──────────────────────────────────────────────
-// Check if GitHub token is configured
-// ──────────────────────────────────────────────
-
-function isGitHubConfigured(): boolean {
-  const token = process.env.GITHUB_TOKEN;
-  return !!token && token !== 'your-github-pat-here';
-}
-
-// ──────────────────────────────────────────────
-// Agent job runner
-// ──────────────────────────────────────────────
-
 export async function runAgentJob(job: QueueJob, { signal, onLlmCall }: AgentContext): Promise<AgentResult> {
-  const call = { signal, onCall: onLlmCall };
   const agentId = `agent-${job.type}-${job.id.slice(0, 8)}`;
-  let resultUrl: string | null = null;
+  const call = { signal, onCall: onLlmCall };
   const useGitHub = isGitHubConfigured();
+  let resultUrl: string | null = null;
 
   const sendStatus = (status: AgentStatusUpdate['status'], message: string) => {
     broadcast({
       type: 'agent:status',
-      data: {
-        agentId,
-        jobId: job.id,
-        status,
-        message,
-        timestamp: new Date().toISOString(),
-      },
+      data: { agentId, jobId: job.id, status, message, timestamp: new Date().toISOString() },
     });
   };
-
   const sendLog = (message: string) => {
-    broadcast({
-      type: 'log',
-      data: `[${job.type}] ${message}`,
-      jobId: job.id,
-    });
+    broadcast({ type: 'log', data: `[${job.type}] ${message}`, jobId: job.id });
+  };
+  const echo = (text: string) => {
+    const lines = text.split('\n').filter((l) => l.trim());
+    for (const line of lines.slice(0, MAX_ECHO_LINES)) sendLog(`   ${line}`);
+    if (lines.length > MAX_ECHO_LINES) sendLog(`   … ${lines.length - MAX_ECHO_LINES} more lines`);
   };
 
-  sendStatus('WORKING', 'Starting job processing');
-  sendLog('Agent initialized. Connecting to Gemini AI...');
-
-  if (!useGitHub) {
-    sendLog('⚠️ GITHUB_TOKEN not configured — running in AI-only mode (no GitHub write-back)');
-  }
+  sendStatus('WORKING', job.attempt > 1 ? `Retrying (attempt ${job.attempt})` : 'Starting job');
+  sendLog(`Agent initialized (attempt ${job.attempt}).`);
+  if (!useGitHub) sendLog('⚠️ GITHUB_TOKEN not configured: AI-only mode (no GitHub write-back)');
 
   const { issue, pull_request, repository } = job.payload;
   const { owner, repo } = parseRepo(repository.full_name);
 
   try {
-    // ── Auto-PR Agent ──────────────────────────
     if (job.type === 'auto-pr') {
       const issueNumber = issue?.number;
-      let title = issue?.title ?? 'Untitled Issue';
-      let body = issue?.body ?? null;
-      let comments: string[] | undefined;
+      const isDemo = job.source === 'demo';
+      let input: { title: string; body: string | null; comments?: string[] } = {
+        title: issue?.title ?? 'Untitled issue',
+        body: issue?.body ?? null,
+      };
 
-      // Fetch real issue data from GitHub if available
-      if (useGitHub && issueNumber) {
+      if (useGitHub && issueNumber && !isDemo) {
         sendLog(`Fetching issue #${issueNumber} from GitHub...`);
         try {
-          const issueData = await getIssueDetails(owner, repo, issueNumber);
-          title = issueData.title;
-          body = issueData.body;
-          comments = issueData.comments;
-          sendLog(`Fetched issue with ${comments.length} comment(s).`);
+          input = await getIssueDetails(owner, repo, issueNumber);
+          sendLog(`Fetched issue with ${input.comments?.length ?? 0} comment(s).`);
         } catch (err) {
-          sendLog(`⚠️ Could not fetch issue from GitHub: ${err instanceof Error ? err.message : 'unknown error'}`);
+          sendLog(`⚠️ Could not fetch issue from GitHub: ${errorMessage(err)}`);
         }
       }
 
-      sendLog(`Analyzing issue: "${title}"`);
-      sendLog('Calling Gemini to generate code and PR draft...');
-
+      sendLog(`Analyzing issue: "${input.title}"`);
+      sendLog('Calling Gemini to generate code and a PR draft...');
       signal.throwIfAborted();
-      const result = await generateCodeForIssue(title, body, comments, call);
+      const result = await generateCodeForIssue(input, call);
       signal.throwIfAborted();
 
-      sendLog('--- AI Response ---');
-      sendLog(`📁 File: ${result.filename}`);
-      sendLog(`📝 PR Title: ${result.prTitle}`);
-      for (const line of result.code.split('\n')) {
-        if (line.trim()) sendLog(`   ${line}`);
+      // The model picked this path after reading third-party text: verify before writing anything.
+      const check = checkWritablePath(result.filename);
+      if (!check.ok) {
+        sendLog(`🛡️ Refused to write "${result.filename}": ${check.reason}`);
+        throw new NonRetryableError(`path guard rejected "${result.filename}": ${check.reason}`);
       }
-      sendLog('--- End of AI Response ---');
 
-      // Push to GitHub if configured
-      if (useGitHub && issueNumber) {
-        const branchName = `devhive/issue-${issueNumber}`;
+      sendLog(`📁 File: ${check.path}`);
+      sendLog(`📝 PR Title: ${result.prTitle}`);
+      echo(result.code);
+
+      if (useGitHub) {
+        const branchName = isDemo ? `devhive/demo-${job.id.slice(0, 8)}` : `devhive/issue-${issueNumber}`;
+        const reference = isDemo ? 'a DevHive demo run' : `#${issueNumber}`;
         sendLog(`🔀 Creating branch: ${branchName}`);
-
         try {
           await createBranch(owner, repo, repository.default_branch, branchName);
           sendLog('✅ Branch created.');
-        } catch (err: unknown) {
-          // Branch might already exist — try to continue
-          const errMsg = err instanceof Error ? err.message : '';
-          if (errMsg.includes('Reference already exists')) {
-            sendLog('Branch already exists, pushing to existing branch.');
-          } else {
-            throw err;
-          }
+        } catch (err) {
+          if (!errorMessage(err).includes('Reference already exists')) throw err;
+          sendLog('Branch already exists, pushing to it.');
         }
 
-        sendLog(`📤 Pushing ${result.filename} to branch...`);
+        signal.throwIfAborted();
+        sendLog(`📤 Pushing ${check.path}...`);
         const commitUrl = await createOrUpdateFile(
-          owner, repo,
-          result.filename,
+          owner,
+          repo,
+          check.path,
           result.code,
-          `${result.prTitle}\n\nGenerated by DevHive AI for #${issueNumber}`,
+          `${result.prTitle}\n\nGenerated by DevHive AI for ${reference}`,
           branchName,
         );
         sendLog(`✅ File committed: ${commitUrl}`);
 
-        sendLog('🔃 Opening Pull Request...');
+        sendLog('🔃 Opening pull request...');
         try {
           const pr = await createPullRequest(
-            owner, repo,
+            owner,
+            repo,
             result.prTitle,
-            `${result.prBody}\n\n---\n🤖 _This PR was automatically generated by DevHive AI to address #${issueNumber}._`,
+            `${result.prBody}\n\n---\n🤖 _Generated by DevHive AI for ${reference}._`,
             branchName,
             repository.default_branch,
           );
           sendLog(`🎉 PR created: ${pr.url}`);
           resultUrl = pr.url;
-        } catch (prErr: unknown) {
-          const prErrMsg = prErr instanceof Error ? prErr.message : '';
-          if (prErrMsg.includes('A pull request already exists')) {
-            sendLog(`✅ PR already exists for branch ${branchName} — new commit was pushed to it.`);
-          } else {
-            throw prErr;
-          }
-        }
-      }
-
-    // ── Code Review Agent ──────────────────────
-    } else if (job.type === 'code-review') {
-      const prNumber = pull_request?.number;
-      const title = pull_request?.title ?? 'Untitled PR';
-      const body = pull_request?.body ?? null;
-      let diff: string | undefined;
-
-      // Fetch real diff from GitHub if available
-      if (useGitHub && prNumber) {
-        sendLog(`Fetching diff for PR #${prNumber} from GitHub...`);
-        try {
-          diff = await getPullRequestDiff(owner, repo, prNumber);
-          sendLog(`Fetched diff (${diff.length} chars).`);
         } catch (err) {
-          sendLog(`⚠️ Could not fetch diff: ${err instanceof Error ? err.message : 'unknown error'}`);
+          if (!errorMessage(err).includes('A pull request already exists')) throw err;
+          sendLog(`✅ A PR already exists for ${branchName}; the new commit was pushed to it.`);
+          resultUrl = commitUrl || null;
         }
       }
-
-      sendLog(`Reviewing PR: "${title}"`);
-      sendLog('Calling Gemini to review code changes...');
-
-      signal.throwIfAborted();
-      const aiResponse = await reviewPullRequest(title, body, diff, call);
-      signal.throwIfAborted();
-
-      sendLog('--- AI Review ---');
-      for (const line of aiResponse.split('\n')) {
-        if (line.trim()) sendLog(line);
-      }
-      sendLog('--- End of AI Review ---');
-
-      // Post review back to GitHub if configured
-      if (useGitHub && prNumber) {
-        sendLog('📝 Posting review to GitHub...');
-        const reviewUrl = await postPRReview(
-          owner, repo, prNumber,
-          `## 🤖 DevHive AI Code Review\n\n${aiResponse}`,
-        );
-        sendLog(`✅ Review posted: ${reviewUrl}`);
-        resultUrl = reviewUrl;
-      }
-
-    // ── Auto-Documenter Agent ──────────────────
-    } else if (job.type === 'auto-document') {
+    } else if (job.type === 'code-review' || job.type === 'auto-document') {
       const prNumber = pull_request?.number;
-      const title = pull_request?.title ?? 'Untitled PR';
-      const body = pull_request?.body ?? null;
-      let diff: string | undefined;
+      const input: { title: string; body: string | null; diff?: string } = {
+        title: pull_request?.title ?? 'Untitled PR',
+        body: pull_request?.body ?? null,
+      };
 
-      // Fetch the merged diff if available
       if (useGitHub && prNumber) {
-        sendLog(`Fetching diff for merged PR #${prNumber}...`);
+        sendLog(`Fetching diff for PR #${prNumber}...`);
         try {
-          diff = await getPullRequestDiff(owner, repo, prNumber);
-          sendLog(`Fetched diff (${diff.length} chars).`);
+          input.diff = await getPullRequestDiff(owner, repo, prNumber);
+          sendLog(`Fetched diff (${input.diff.length} chars).`);
         } catch (err) {
-          sendLog(`⚠️ Could not fetch diff: ${err instanceof Error ? err.message : 'unknown error'}`);
+          sendLog(`⚠️ Could not fetch diff: ${errorMessage(err)}`);
         }
       }
 
-      sendLog(`Documenting merged PR: "${title}"`);
-      sendLog('Calling Gemini to generate documentation...');
-
+      const isReview = job.type === 'code-review';
+      sendLog(`${isReview ? 'Reviewing' : 'Documenting merged'} PR: "${input.title}"`);
+      sendLog(`Calling Gemini to ${isReview ? 'review the changes' : 'generate documentation'}...`);
       signal.throwIfAborted();
-      const aiResponse = await generateDocumentation(title, body, diff, call);
+      const text = isReview ? await reviewPullRequest(input, call) : await generateDocumentation(input, call);
       signal.throwIfAborted();
+      echo(text);
 
-      sendLog('--- AI Documentation ---');
-      for (const line of aiResponse.split('\n')) {
-        if (line.trim()) sendLog(line);
-      }
-      sendLog('--- End of AI Documentation ---');
-
-      // Post documentation comment on the merged PR
       if (useGitHub && prNumber) {
-        sendLog('📄 Posting documentation to GitHub...');
-        const commentUrl = await postIssueComment(
-          owner, repo, prNumber,
-          `## 📚 DevHive Auto-Documentation\n\n${aiResponse}`,
-        );
-        sendLog(`✅ Documentation posted: ${commentUrl}`);
-        resultUrl = commentUrl;
+        sendLog(isReview ? '📝 Posting review to GitHub...' : '📄 Posting documentation to GitHub...');
+        resultUrl = isReview
+          ? await postPRReview(owner, repo, prNumber, `## 🤖 DevHive AI Code Review\n\n${text}`)
+          : await postIssueComment(owner, repo, prNumber, `## 📚 DevHive Auto-Documentation\n\n${text}`);
+        sendLog(`✅ Posted: ${resultUrl}`);
       }
     }
 
     sendLog('Job completed successfully.');
     sendStatus('SUCCESS', 'Completed job');
     return { resultUrl };
-
   } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-    sendLog(`ERROR: AI agent failed — ${errorMessage}`);
-    sendStatus('ERROR', errorMessage);
+    const message = errorMessage(error);
+    sendLog(`ERROR: ${message}`);
+    sendStatus('ERROR', message);
     throw error;
   }
 }

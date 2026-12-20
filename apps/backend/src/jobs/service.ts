@@ -29,6 +29,8 @@ export interface JobServiceOptions {
   boss: Pick<PgBoss, 'send'>;
   logger: Logger;
   maxQueueSize: number;
+  /** Issues must carry this label before the auto-PR agent touches them. */
+  triggerLabel?: string;
   onJobUpdate?: (job: JobSummary) => void;
 }
 
@@ -115,6 +117,16 @@ export class JobService {
   readonly handleWebhook = async (hook: IncomingWebhook): Promise<WebhookOutcome> => {
     const type = resolveJobType(hook.event, hook.payload);
     if (!type) return { status: 'ignored', reason: `no agent handles ${hook.event}.${hook.payload.action}` };
+
+    // Opt-in only: anyone can open an issue on a public repo, so the auto-PR
+    // agent acts only on issues a maintainer has labelled.
+    if (type === 'auto-pr') {
+      const label = (this.opts.triggerLabel ?? 'devhive').toLowerCase();
+      const labels = hook.payload.issue?.labels ?? [];
+      if (!labels.some((l) => l?.name?.toLowerCase() === label)) {
+        return { status: 'ignored', reason: `issue is not labelled "${label}"` };
+      }
+    }
 
     const result = await this.enqueue({
       type,

@@ -4,15 +4,19 @@ import { Octokit } from '@octokit/rest';
 // Octokit Client Setup
 // ──────────────────────────────────────────────
 
-const token = process.env.GITHUB_TOKEN;
+let octokit: Octokit | null = null;
+
+export function isGitHubConfigured(): boolean {
+  return Boolean(process.env.GITHUB_TOKEN);
+}
 
 function getOctokit(): Octokit {
-  if (!token || token === 'your-github-pat-here') {
-    throw new Error(
-      'GITHUB_TOKEN is not configured. Add a GitHub Fine-grained PAT to apps/backend/.env'
-    );
+  const token = process.env.GITHUB_TOKEN;
+  if (!token) {
+    throw new Error('GITHUB_TOKEN is not configured. Add a fine-grained PAT to apps/backend/.env');
   }
-  return new Octokit({ auth: token });
+  octokit ??= new Octokit({ auth: token, userAgent: 'devhive', request: { timeout: 20_000 } });
+  return octokit;
 }
 
 // ──────────────────────────────────────────────
