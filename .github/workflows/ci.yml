@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Lint, typecheck, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: devhive
+          POSTGRES_PASSWORD: devhive
+          POSTGRES_DB: devhive_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U devhive"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test (unit + Postgres integration)
+        run: npm test
+        env:
+          TEST_DATABASE_URL: postgres://devhive:devhive@localhost:5432/devhive_test
+
+      - name: Build
+        run: npm run build
+        env:
+          VITE_API_URL: https://api.example.invalid
