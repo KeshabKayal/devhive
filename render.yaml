@@ -1,0 +1,53 @@
+# Render Blueprint for the DevHive API (Express + WebSocket + pg-boss worker).
+# Render keeps long-lived WebSocket connections open, which Vercel functions cannot.
+#
+# Deploy: Render dashboard → New → Blueprint → pick this repo.
+# Values marked `sync: false` are prompted for on first deploy (see DEPLOYMENT.md).
+services:
+  - type: web
+    name: devhive-api
+    runtime: node
+    plan: free # free instances sleep after ~15 min idle; "starter" stays warm
+    region: singapore # put this in the same region as your Supabase project
+    branch: main
+    # Deploy only after the CI workflow on GitHub has passed.
+    autoDeployTrigger: checksPass
+    # Render sets NODE_ENV=production during the build, which would make npm skip
+    # devDependencies (TypeScript), so include them explicitly.
+    buildCommand: npm ci --include=dev && npm run build:backend
+    startCommand: node apps/backend/dist/index.js
+    healthCheckPath: /api/health
+    # Time Render waits after SIGTERM before killing the instance. The app lets a
+    # running job finish within SHUTDOWN_GRACE_MS, then requeues it.
+    maxShutdownDelaySeconds: 60
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22.12.0"
+      - key: LOG_LEVEL
+        value: info
+      - key: SHUTDOWN_GRACE_MS
+        value: "45000"
+
+      # ── Secrets: entered in the Render dashboard ──
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GITHUB_TOKEN
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: GITHUB_WEBHOOK_SECRET
+        generateValue: true # copy this value into the GitHub webhook settings
+      - key: ADMIN_TOKEN
+        generateValue: true # paste into the dashboard's admin sign-in
+
+      # ── Configuration ──
+      - key: FRONTEND_URL
+        sync: false # e.g. https://devhive.vercel.app
+      - key: DEMO_REPO
+        sync: false # e.g. your-user/devhive-sandbox
+      - key: DEMO_REPO_BRANCH
+        value: main
+      - key: DATABASE_SSL
+        value: require
