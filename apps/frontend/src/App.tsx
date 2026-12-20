@@ -86,7 +86,7 @@ function App() {
   const [repos, setRepos] = useState<Repo[]>([]);
   const [selectedRepo, setSelectedRepo] = useState<Repo | null>(null);
   const [repoSearch, setRepoSearch] = useState('');
-  const [reposLoading, setReposLoading] = useState(false);
+  const [reposLoading, setReposLoading] = useState(true);
   const [repoDropdownOpen, setRepoDropdownOpen] = useState(false);
 
   // Webhook state
@@ -180,19 +180,26 @@ function App() {
     fetch(`${API}/api/config/smee`).then(r => r.json()).then(d => setSmeeUrl(d.smeeUrl)).catch(() => {});
   }, []);
 
-  const fetchRepos = useCallback(async () => {
-    setReposLoading(true);
-    try {
-      const r = await fetch(`${API}/api/github/repos`);
-      const data = await r.json();
-      setRepos(data.repos ?? []);
-    } catch {
-      setRepos([]);
-    }
-    setReposLoading(false);
+  // Load repositories once on mount. State is only set after the request
+  // resolves, so the effect never triggers a synchronous re-render.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      let next: Repo[];
+      try {
+        const r = await fetch(`${API}/api/github/repos`);
+        const data = await r.json();
+        next = data.repos ?? [];
+      } catch {
+        next = [];
+      }
+      if (!cancelled) {
+        setRepos(next);
+        setReposLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
   }, []);
-
-  useEffect(() => { fetchRepos(); }, [fetchRepos]);
 
   // Fetch webhooks when a repo is selected
   const fetchWebhooks = useCallback(async (owner: string, repo: string) => {
@@ -206,12 +213,6 @@ function App() {
     }
     setWebhookLoading(false);
   }, []);
-
-  useEffect(() => {
-    if (selectedRepo) {
-      fetchWebhooks(selectedRepo.owner, selectedRepo.name);
-    }
-  }, [selectedRepo, fetchWebhooks]);
 
   // ──────────────────────────────────────────
   // Actions
@@ -436,6 +437,7 @@ function App() {
                         className={`repo-item ${selectedRepo?.full_name === r.full_name ? 'active' : ''}`}
                         onClick={() => {
                           setSelectedRepo(r);
+                          fetchWebhooks(r.owner, r.name);
                           setRepoDropdownOpen(false);
                           setRepoSearch('');
                         }}

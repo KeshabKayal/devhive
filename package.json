@@ -7,11 +7,17 @@
     "apps/*"
   ],
   "scripts": {
-    "dev:backend": "npm run dev --workspace=backend",
-    "dev:frontend": "npm run dev --workspace=frontend",
-    "build": "npm run build --workspace=shared && npm run build --workspace=backend && npm run build --workspace=frontend",
-    "build:shared": "npm run build --workspace=shared",
+    "dev:backend": "npm run dev -w backend",
+    "dev:frontend": "npm run dev -w frontend",
+    "build": "npm run build -w shared && npm run build -w backend && npm run build -w frontend",
+    "build:shared": "npm run build -w shared",
+    "build:backend": "npm run build -w shared && npm run build -w backend",
+    "build:frontend": "npm run build -w shared && npm run build -w frontend",
+    "typecheck": "npm run build:shared && npm run typecheck --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
-    "clean": "npm exec --workspaces -- npx rimraf dist"
+    "test": "npm run build:shared && npm run test --workspaces --if-present"
+  },
+  "engines": {
+    "node": ">=22.12"
   }
 }

@@ -6,7 +6,11 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/index.js",
     "dev": "tsx watch src/index.ts",
-    "smee": "smee --url https://smee.io/KjZMoEJ5hUKZzttI --target http://localhost:3001/api/webhooks/github"
+    "smee": "smee --url https://smee.io/KjZMoEJ5hUKZzttI --target http://localhost:3001/api/webhooks/github",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@google/genai": "^2.9.0",
