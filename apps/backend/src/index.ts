@@ -11,6 +11,7 @@ import { JobService } from './jobs/service.js';
 import { JobWorker } from './jobs/worker.js';
 import { DemoService } from './jobs/demo.js';
 import { jobStore } from './jobs/store.js';
+import { installProcessHandlers } from './process.js';
 import { runAgentJob } from './agents.js';
 
 // Validate configuration before doing anything else: fail fast with every
@@ -27,6 +28,13 @@ try {
 }
 
 const logger = createLogger({ level: env.LOG_LEVEL, bindings: { service: 'devhive-api' } });
+
+// Until the server is up, a fatal error just logs and exits; main() swaps in
+// the graceful shutdown once there is something to shut down.
+let shutdown: (reason: string, exitCode: number) => Promise<void> = async (_reason, exitCode) => {
+  process.exit(exitCode);
+};
+installProcessHandlers({ logger, shutdown: (reason, code) => shutdown(reason, code) });
 
 async function main(): Promise<void> {
   configureAI({
@@ -105,10 +113,10 @@ async function main(): Promise<void> {
   //   3. close WebSocket clients (they auto-reconnect to the new instance)
   //   4. stop pg-boss and close the pool
   let shuttingDown = false;
-  async function shutdown(signal: string): Promise<void> {
+  shutdown = async (reason: string, exitCode: number): Promise<void> => {
     if (shuttingDown) return;
     shuttingDown = true;
-    logger.info('Shutting down', { signal, graceMs: env.SHUTDOWN_GRACE_MS });
+    logger.info('Shutting down', { reason, exitCode, graceMs: env.SHUTDOWN_GRACE_MS });
     const hardExit = setTimeout(() => {
       logger.error('Shutdown timed out; forcing exit');
       process.exit(1);
@@ -125,14 +133,12 @@ async function main(): Promise<void> {
       await boss.stop({ graceful: false, close: true, timeout: 5_000 });
       await pool.end();
       logger.info('Shutdown complete');
-      process.exit(0);
+      process.exit(exitCode);
     } catch (err) {
       logger.error('Error during shutdown', { error: errorMessage(err) });
       process.exit(1);
     }
-  }
-  process.on('SIGINT', () => void shutdown('SIGINT'));
-  process.on('SIGTERM', () => void shutdown('SIGTERM'));
+  };
 }
 
 main().catch((err: unknown) => {
