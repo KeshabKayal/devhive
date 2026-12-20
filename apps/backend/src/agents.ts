@@ -39,7 +39,8 @@ function isGitHubConfigured(): boolean {
 // Agent job runner
 // ──────────────────────────────────────────────
 
-export async function runAgentJob(job: QueueJob, { signal }: AgentContext): Promise<AgentResult> {
+export async function runAgentJob(job: QueueJob, { signal, onLlmCall }: AgentContext): Promise<AgentResult> {
+  const call = { signal, onCall: onLlmCall };
   const agentId = `agent-${job.type}-${job.id.slice(0, 8)}`;
   let resultUrl: string | null = null;
   const useGitHub = isGitHubConfigured();
@@ -101,7 +102,7 @@ export async function runAgentJob(job: QueueJob, { signal }: AgentContext): Prom
       sendLog('Calling Gemini to generate code and PR draft...');
 
       signal.throwIfAborted();
-      const result = await generateCodeForIssue(title, body, comments);
+      const result = await generateCodeForIssue(title, body, comments, call);
       signal.throwIfAborted();
 
       sendLog('--- AI Response ---');
@@ -183,7 +184,7 @@ export async function runAgentJob(job: QueueJob, { signal }: AgentContext): Prom
       sendLog('Calling Gemini to review code changes...');
 
       signal.throwIfAborted();
-      const aiResponse = await reviewPullRequest(title, body, diff);
+      const aiResponse = await reviewPullRequest(title, body, diff, call);
       signal.throwIfAborted();
 
       sendLog('--- AI Review ---');
@@ -225,7 +226,7 @@ export async function runAgentJob(job: QueueJob, { signal }: AgentContext): Prom
       sendLog('Calling Gemini to generate documentation...');
 
       signal.throwIfAborted();
-      const aiResponse = await generateDocumentation(title, body, diff);
+      const aiResponse = await generateDocumentation(title, body, diff, call);
       signal.throwIfAborted();
 
       sendLog('--- AI Documentation ---');

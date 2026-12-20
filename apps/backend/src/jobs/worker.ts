@@ -5,20 +5,18 @@ import type { Logger } from '../logger.js';
 import { errorMessage } from '../logger.js';
 import { jobStore } from './store.js';
 import { QUEUE_NAME } from './service.js';
+import { NonRetryableError } from '../errors.js';
+import type { LlmCallRecord } from './store.js';
+
+export { NonRetryableError };
 
 /** Retries after the first attempt. Total attempts = RETRY_LIMIT + 1. */
 export const RETRY_LIMIT = 2;
 
-/** Throw this for failures that retrying cannot fix (bad input, guard violations). */
-export class NonRetryableError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'NonRetryableError';
-  }
-}
-
 export interface AgentContext {
   signal: AbortSignal;
+  /** Persist one model call (tokens, latency) against the job. */
+  onLlmCall: (call: LlmCallRecord) => Promise<void>;
 }
 
 export interface AgentResult {
@@ -129,7 +127,11 @@ export class JobWorker {
     log.info('Job started', { type: job.type, attempt });
 
     try {
-      const result = await run({ ...job, attempt }, { signal });
+      const onLlmCall = (call: LlmCallRecord) =>
+        jobStore.recordLlmCall(pool, jobId, call).catch((e: unknown) => {
+          log.warn('Failed to record LLM call metrics', { error: errorMessage(e) });
+        });
+      const result = await run({ ...job, attempt }, { signal, onLlmCall });
       await jobStore.markSucceeded(pool, jobId, result.resultUrl);
       log.info('Job succeeded', { resultUrl: result.resultUrl });
       await publish(jobId);

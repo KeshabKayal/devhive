@@ -1,29 +1,31 @@
-import { GoogleGenAI } from '@google/genai';
+import { GeminiClient, type GenerateRequest } from './ai/client.js';
 
 // ──────────────────────────────────────────────
 // Gemini Client Setup
 // ──────────────────────────────────────────────
 
-let ai: GoogleGenAI | null = null;
-let MODEL = 'gemini-2.5-flash-lite';
+let client: GeminiClient | null = null;
 
 /** Called once at startup with the validated configuration. */
-export function configureAI(options: { apiKey: string; model: string }): void {
-  ai = new GoogleGenAI({ apiKey: options.apiKey });
-  MODEL = options.model;
+export function configureAI(options: { apiKey: string; model: string; timeoutMs: number; maxRetries: number }): void {
+  client = GeminiClient.fromApiKey(options.apiKey, {
+    model: options.model,
+    timeoutMs: options.timeoutMs,
+    maxRetries: options.maxRetries,
+  });
 }
+
+/** Per-call options threaded through from the job: cancellation + metrics. */
+export type CallOptions = Pick<GenerateRequest, 'signal' | 'onCall'>;
 
 // ──────────────────────────────────────────────
 // Shared helper
 // ──────────────────────────────────────────────
 
-async function generateText(prompt: string): Promise<string> {
-  if (!ai) throw new Error('AI client not configured: call configureAI() at startup');
-  const response = await ai.models.generateContent({
-    model: MODEL,
-    contents: prompt,
-  });
-  return response.text ?? '(No response from model)';
+async function generateText(purpose: string, prompt: string, call: CallOptions, json = false): Promise<string> {
+  if (!client) throw new Error('AI client not configured: call configureAI() at startup');
+  const result = await client.generate({ purpose, prompt, json, ...call });
+  return result.text;
 }
 
 // ──────────────────────────────────────────────
@@ -44,7 +46,8 @@ export interface AutoPRResult {
 export async function generateCodeForIssue(
   title: string,
   body: string | null,
-  comments?: string[],
+  comments: string[] | undefined,
+  call: CallOptions,
 ): Promise<AutoPRResult> {
   const commentBlock = comments && comments.length > 0
     ? `\n\nIssue Comments:\n${comments.join('\n')}`
@@ -71,7 +74,7 @@ Rules:
 - The prTitle should follow conventional commits (feat:, fix:, chore:, etc.)
 - The prBody should reference the issue and explain what the code does`;
 
-  const raw = await generateText(prompt);
+  const raw = await generateText('auto-pr', prompt, call, true);
 
   // Try to parse structured JSON from the response
   try {
@@ -95,7 +98,8 @@ Rules:
 export async function reviewPullRequest(
   title: string,
   body: string | null,
-  diff?: string,
+  diff: string | undefined,
+  call: CallOptions,
 ): Promise<string> {
   const diffBlock = diff
     ? `\n\nActual Code Diff:\n\`\`\`diff\n${diff.substring(0, 8000)}\n\`\`\``
@@ -116,7 +120,7 @@ Provide:
 
 Keep your review structured and professional. Format with markdown headers.`;
 
-  return generateText(prompt);
+  return generateText('code-review', prompt, call);
 }
 
 /**
@@ -125,7 +129,8 @@ Keep your review structured and professional. Format with markdown headers.`;
 export async function generateDocumentation(
   title: string,
   body: string | null,
-  diff?: string,
+  diff: string | undefined,
+  call: CallOptions,
 ): Promise<string> {
   const diffBlock = diff
     ? `\n\nMerged Code Diff:\n\`\`\`diff\n${diff.substring(0, 8000)}\n\`\`\``
@@ -145,5 +150,5 @@ Generate:
 
 Write in clear, simple language. Format with markdown.`;
 
-  return generateText(prompt);
+  return generateText('auto-document', prompt, call);
 }

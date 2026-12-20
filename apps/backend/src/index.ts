@@ -27,7 +27,12 @@ try {
 const logger = createLogger({ level: env.LOG_LEVEL, bindings: { service: 'devhive-api' } });
 
 async function main(): Promise<void> {
-  configureAI({ apiKey: env.GEMINI_API_KEY, model: env.GEMINI_MODEL });
+  configureAI({
+    apiKey: env.GEMINI_API_KEY,
+    model: env.GEMINI_MODEL,
+    timeoutMs: env.GEMINI_TIMEOUT_MS,
+    maxRetries: env.GEMINI_MAX_RETRIES,
+  });
 
   // ── Database + queue ───────────────────────────
   const pool = createPool(env);
