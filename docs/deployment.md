@@ -134,6 +134,7 @@ az webapp create -g portfolio-rg -p shared-linux-b1 -n devhive-api \
 | `WEBSITES_CONTAINER_STOP_TIME_LIMIT` | `90` | **Required.** Azure SIGKILLs the container this many seconds after SIGTERM. The default is **5 s**, which would kill jobs mid-write. It must be ≥ `SHUTDOWN_GRACE_MS` + 15 s (here 75 s); the app refuses to start if it is shorter. Maximum 120. |
 | `TRUST_PROXY` | `1` | One proxy hop (the App Service front end), so `req.ip` is the real client. The app strips the `:port` Azure appends to X-Forwarded-For. |
 | `LOG_LEVEL` | `info` | |
+| `GEMINI_MODEL` | *(optional)* | Defaults to `gemini-3.5-flash-lite`. Set it only to use another model. Older IDs such as `gemini-2.5-flash-lite` return 404 for new API keys. |
 | `NODE_OPTIONS` | `--max-old-space-size=384` | Caps the heap on the shared plan. |
 | `WEBSITES_ENABLE_APP_SERVICE_STORAGE` | `false` | The app keeps no files. All state lives in Postgres. |
 | `WEBSITE_WEBDEPLOY_USE_SCM` | `true` | Required by `azure/webapps-deploy` before you download a publish profile for a Linux app. |

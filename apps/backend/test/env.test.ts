@@ -37,6 +37,12 @@ describe('loadEnv', () => {
     expect(env.allowUnsignedWebhooks).toBe(true);
   });
 
+  it('defaults to a current Gemini model and lets GEMINI_MODEL override it', () => {
+    expect(loadEnv(base).GEMINI_MODEL).toBe('gemini-3.5-flash-lite');
+    expect(loadEnv({ ...base, GEMINI_MODEL: '' }).GEMINI_MODEL).toBe('gemini-3.5-flash-lite');
+    expect(loadEnv({ ...base, GEMINI_MODEL: 'gemini-3.5-flash' }).GEMINI_MODEL).toBe('gemini-3.5-flash');
+  });
+
   it('reports every missing required variable at once', () => {
     const problems = problemsFor({});
     expect(problems).toContain('GEMINI_API_KEY is required');

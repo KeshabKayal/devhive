@@ -38,7 +38,7 @@ const baseSchema = z.object({
 
   // Gemini
   GEMINI_API_KEY: z.string({ error: 'is required' }).min(1, 'is required'),
-  GEMINI_MODEL: z.preprocess(emptyToUndefined, z.string().default('gemini-2.5-flash-lite')),
+  GEMINI_MODEL: z.preprocess(emptyToUndefined, z.string().default('gemini-3.5-flash-lite')),
   GEMINI_TIMEOUT_MS: intWithDefault(60_000, 1_000),
   GEMINI_MAX_RETRIES: intWithDefault(4, 0),
 

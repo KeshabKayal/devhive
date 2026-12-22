@@ -157,7 +157,7 @@ GitHub Event → Smee Tunnel → Express Webhook Handler → HMAC Verification
 | **Frontend Framework** | React | 19.2 |
 | **Build Tool** | Vite | 8.0 |
 | **Backend Framework** | Express.js | 4.18 |
-| **AI Engine** | Google Gemini (`gemini-2.5-flash-lite`) via `@google/genai` | 2.9 |
+| **AI Engine** | Google Gemini (`gemini-3.5-flash-lite`) via `@google/genai` | 2.9 |
 | **GitHub API** | Octokit REST | 22.0 |
 | **WebSocket** | ws | 8.21 |
 | **Webhook Tunneling** | Smee.io (`smee-client`) | 5.0 |
@@ -201,7 +201,7 @@ GitHub Event → Smee Tunnel → Express Webhook Handler → HMAC Verification
 
 4. **Built a real-time monitoring dashboard** in React with WebSocket-based live log streaming, auto-reconnecting client, searchable repository selector (500+ repos), and agent-type log filtering.
 
-5. **Developed 3 specialized AI agent prompts** for Google Gemini (`gemini-2.5-flash-lite`) that generate structured JSON code output, markdown-formatted code reviews with severity ratings, and Keep-a-Changelog documentation — achieving **100% auto-documentation coverage** on merged PRs.
+5. **Developed 3 specialized AI agent prompts** for Google Gemini (`gemini-3.5-flash-lite`) that generate structured JSON code output, markdown-formatted code reviews with severity ratings, and Keep-a-Changelog documentation — achieving **100% auto-documentation coverage** on merged PRs.
 
 6. **Implemented a custom CSS design system** (827 lines, zero framework dependencies) with dark theme, glassmorphism, 5 keyframe animations, 30+ design tokens, and responsive mobile layout.
 
