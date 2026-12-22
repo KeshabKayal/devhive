@@ -58,7 +58,7 @@ export function ActivityTable({ jobs, loaded }: { jobs: JobSummary[]; loaded: bo
             <tr key={job.id}>
               <td className="c-agent">
                 <Icon size={15} aria-hidden="true" />
-                <span>{agent.short}</span>
+                <span>{agent.label}</span>
               </td>
               <td className="c-target">
                 <span className="target-ref">

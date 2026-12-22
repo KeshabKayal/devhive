@@ -1,10 +1,11 @@
 import { FileText, GitPullRequestArrow, ScanSearch, type LucideIcon } from 'lucide-react';
 import type { JobSummary, JobType } from 'shared';
 
-export const AGENTS: Record<JobType, { label: string; short: string; icon: LucideIcon }> = {
-  'auto-pr': { label: 'Pull request agent', short: 'Auto-PR', icon: GitPullRequestArrow },
-  'code-review': { label: 'Review agent', short: 'Review', icon: ScanSearch },
-  'auto-document': { label: 'Docs agent', short: 'Docs', icon: FileText },
+/** One name per agent, the same as its pipeline stage, everywhere on the page. */
+export const AGENTS: Record<JobType, { label: string; icon: LucideIcon }> = {
+  'auto-pr': { label: 'Pull request', icon: GitPullRequestArrow },
+  'code-review': { label: 'Review', icon: ScanSearch },
+  'auto-document': { label: 'Docs', icon: FileText },
 };
 
 export type DisplayStatus = 'queued' | 'running' | 'retrying' | 'done' | 'failed';

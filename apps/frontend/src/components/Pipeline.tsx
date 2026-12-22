@@ -25,7 +25,7 @@ function StageCell({ stage, now, track }: { stage: Stage; now: number; track: 'o
     <li className={`stage s-${stage.state}`} aria-label={`${stage.label}: ${STATE_TEXT[stage.state]}`}>
       <div className="stage-head">
         <span className="stage-mark">
-          <StatusIcon state={stage.state} size={14} />
+          {stage.state === 'running' ? <span className="stage-dot" aria-hidden="true" /> : <StatusIcon state={stage.state} size={14} />}
         </span>
         <span className="stage-label">{stage.label}</span>
         {/* The track to the next stage: drawn over when work is handed on. */}

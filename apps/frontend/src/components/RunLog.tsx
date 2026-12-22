@@ -184,12 +184,11 @@ export function RunLog({
   const shown = filter === 'all' ? groups : groups.filter((g) => (g.type ?? jobsById.get(g.jobId)?.type) === filter);
   if (shown.length === 0) {
     return (
-      <div className="empty">
-        <p className="empty-title">{groups.length === 0 ? 'No runs on this page yet' : 'No runs for this agent yet'}</p>
-        <p className="muted">
-          Runs appear here as they happen, grouped by job: the generated code, the review, and the raw log.
-        </p>
-      </div>
+      <p className="empty-line muted">
+        {groups.length === 0
+          ? 'Runs started while this page is open appear here, with the generated code and the review.'
+          : 'No runs for this agent on this page yet.'}
+      </p>
     );
   }
   return (

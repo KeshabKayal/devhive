@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { LogEntry } from '../useLiveFeed';
-import { errorOutcome, groupLogs, languageFor, splitLine, stripSymbols } from './logModel';
+// The backend's agent code, as text: the messages below are checked against it.
+import agentsSource from '../../../backend/src/agents.ts?raw';
+import { describeStep, errorOutcome, groupLogs, languageFor, splitLine, stripSymbols } from './logModel';
 
 let id = 0;
 const line = (message: string, jobId?: string): LogEntry => ({ id: ++id, time: '12:00:00', message, jobId });
@@ -114,5 +116,26 @@ describe('helpers', () => {
     expect(languageFor('src/a.mjs')).toBe('typescript');
     expect(languageFor('README.md')).toBe('plain');
     expect(languageFor(null)).toBe('plain');
+  });
+});
+
+describe('describeStep', () => {
+  it('gives every progress message the agents send a short activity', () => {
+    const src = agentsSource;
+    // Progress lines: sendLog('…') / sendLog(`…`), minus echoes, errors, warnings and status-only lines.
+    const messages = [...src.matchAll(/sendLog\((?:isReview \? )?(['`])(.+?)\1/g)]
+      .map((m) => stripSymbols(m[2].replace(/\$\{[^}]+\}/g, 'x')))
+      .filter((m) => !/^ {3}|^ERROR|^GITHUB_TOKEN|^Agent initialized/.test(m))
+      // `${isReview ? 'Reviewing' : 'Documenting merged'} PR: …` starts with a substitution.
+      .flatMap((m) => (m.startsWith('x PR: ') ? ['Reviewing PR: "x"', 'Documenting merged PR: "x"'] : [m]));
+    expect(messages.length).toBeGreaterThan(15);
+    for (const m of messages) expect([m, describeStep(m, 'code-review')]).not.toContain(null);
+  });
+
+  it('tracks the latest activity of an attempt', () => {
+    const lines = autoPr('job-act').slice(0, 3);
+    expect(groupLogs(lines).groups[0].attempts[0].activity).toBe('Calling Gemini');
+    const done = groupLogs(autoPr('job-act2')).groups[0].attempts[0];
+    expect(done.activity).toBe('Finishing');
   });
 });

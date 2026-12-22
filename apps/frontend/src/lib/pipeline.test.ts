@@ -89,3 +89,39 @@ describe('format', () => {
     expect(prNumberFromUrl(null)).toBeNull();
   });
 });
+
+describe('which run the pipeline shows', () => {
+  const at = (min: number) => new Date(Date.UTC(2026, 11, 22, 12, min)).toISOString();
+
+  it('shows the last finished run, with its links and when it ended, when nothing is running', () => {
+    const pr = job({ type: 'auto-pr', source: 'webhook', targetNumber: 11, status: 'succeeded', resultUrl: 'https://github.com/octo/sandbox/pull/12', createdAt: at(0), finishedAt: at(1) });
+    const review = job({ type: 'code-review', source: 'webhook', targetNumber: 12, status: 'succeeded', resultUrl: 'https://github.com/octo/sandbox/pull/12#pullrequestreview-1', createdAt: at(2), finishedAt: at(3) });
+    const view = buildPipeline([pr, review]);
+    expect(view.live).toBe(false);
+    expect(view.endedAt).toBe(at(3));
+    expect(view.stages.map((s) => s.href)).toEqual([
+      'https://github.com/octo/sandbox/issues/11',
+      'https://github.com/octo/sandbox/pull/12',
+      'https://github.com/octo/sandbox/pull/12#pullrequestreview-1',
+      null,
+    ]);
+  });
+
+  it('prefers a run in progress over a newer finished job', () => {
+    const running = job({ type: 'auto-pr', status: 'running', startedAt: at(5), createdAt: at(5) });
+    const newerDone = job({ type: 'auto-document', repo: 'octo/other', targetNumber: 3, status: 'succeeded', createdAt: at(6), finishedAt: at(7) });
+    const view = buildPipeline([running, newerDone]);
+    expect(view.live).toBe(true);
+    expect(view.endedAt).toBeNull();
+    expect(view.repo).toBe('octo/sandbox');
+    expect(view.stages[1].state).toBe('running');
+  });
+
+  it('says what a running stage is doing, from its log, or a sensible default', () => {
+    const running = job({ type: 'auto-pr', status: 'running', attempts: 1, startedAt: at(5) });
+    expect(buildPipeline([running], 'devhive', () => 'Calling Gemini').stages[1].detail).toBe('Calling Gemini');
+    expect(buildPipeline([running]).stages[1].detail).toBe('Writing the change');
+    const retried = { ...running, attempts: 2 };
+    expect(buildPipeline([retried], 'devhive', () => 'Reading the issue').stages[1].detail).toBe('Reading the issue · attempt 2');
+  });
+});

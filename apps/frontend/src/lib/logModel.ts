@@ -20,8 +20,10 @@ export interface AttemptView {
   attempt: number;
   /** Issue or PR title the agent is working on. */
   title: string | null;
-  /** Latest progress line, for "what is it doing right now". */
+  /** Latest progress line, as the API wrote it. */
   step: string | null;
+  /** What the agent is doing now, in a few words ("Reading the diff"), or null if unknown. */
+  activity: string | null;
   file: string | null;
   prTitle: string | null;
   /** Generated code (auto-pr). */
@@ -66,6 +68,7 @@ function newAttempt(attempt: number): AttemptView {
     attempt,
     title: null,
     step: null,
+    activity: null,
     file: null,
     prTitle: null,
     code: [],
@@ -114,6 +117,29 @@ function applyLine(view: AttemptView, type: JobType | null, body: string): void 
     view.refused = `${m[1]}: ${m[2]}`;
   }
   view.step = text.replace(/\.\.\.$/, '…');
+  view.activity = describeStep(text, type) ?? view.activity;
+}
+
+/**
+ * A progress line from the API → what the agent is doing, in a few words.
+ * Matches the messages in apps/backend/src/agents.ts; unknown lines give null,
+ * so the previous activity stays.
+ */
+export function describeStep(text: string, type: JobType | null): string | null {
+  if (/^Fetching issue|^Fetched issue|^Could not fetch issue|^Analyzing issue/.test(text)) return 'Reading the issue';
+  if (/^Fetching diff|^Fetched diff|^Could not fetch diff|^Reviewing PR|^Documenting merged PR/.test(text)) return 'Reading the diff';
+  if (/^Calling Gemini/.test(text)) return 'Calling Gemini';
+  if (/^File: |^PR Title: /.test(text)) return 'Checking the change';
+  if (/^Refused to write/.test(text)) return 'Refused an unsafe file';
+  if (/^Creating branch|^Branch created|^Branch already exists/.test(text)) return 'Creating a branch';
+  if (/^Pushing |^File committed/.test(text)) return 'Committing the file';
+  if (/^Opening pull request|^PR created|^A PR already exists/.test(text)) return 'Opening the pull request';
+  if (/^Posting review/.test(text)) return 'Posting the review';
+  if (/^Posting documentation/.test(text)) return 'Posting the changelog';
+  if (/^Posted: /.test(text)) return type === 'auto-document' ? 'Posting the changelog' : 'Posting the review';
+  if (/^Already done by an earlier attempt/.test(text)) return 'Reusing the earlier result';
+  if (/^Job completed/.test(text)) return 'Finishing';
+  return null;
 }
 
 export function groupLogs(logs: readonly LogEntry[]): { groups: JobLogGroup[]; system: LogEntry[] } {

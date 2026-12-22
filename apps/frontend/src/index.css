@@ -22,6 +22,8 @@
   --accent: light-dark(#d9480f, #f2692f);
   --accent-fill: #c2410c; /* #d9480f darkened just enough for AA with white text */
   --accent-fill-hover: #a83a0b;
+  /* Accent as text (the running state): AA on the page and on badge tints. */
+  --accent-text: light-dark(#b23c0b, #f2692f);
 
   /* Job status only. */
   --ok: light-dark(#166b30, #46b65f);
@@ -205,6 +207,36 @@ button {
   align-items: center;
   gap: 6px;
 }
+.topbar-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 8px;
+  margin-left: 6px;
+  border-radius: var(--radius);
+  font-size: 14px;
+  color: var(--ink-2);
+  text-decoration: none;
+}
+.topbar-link:hover {
+  color: var(--ink);
+  background: var(--bg-sunken);
+}
+@media (max-width: 480px) {
+  /* Icon only on phones; the screen-reader text still names it. */
+  .topbar-link-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .topbar-link {
+    margin-left: 0;
+  }
+}
 
 .main {
   flex: 1;
@@ -255,8 +287,15 @@ button {
   color: var(--ink-3);
 }
 .footer p {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
   padding-top: 20px;
   border-top: 1px solid var(--rule);
+}
+.footer a {
+  color: var(--ink-2);
 }
 
 /* ── Buttons ────────────────────────────────────────────────────────────── */
@@ -585,12 +624,33 @@ button {
 .stage.s-skipped .stage-label {
   color: var(--ink-2);
 }
+/* Running: the accent, and one slow arc around the mark that says "in progress". */
 .stage.s-running .stage-mark {
-  border-color: var(--ink);
-  color: var(--ink);
+  position: relative;
+  border-color: color-mix(in srgb, var(--accent-text) 28%, transparent);
+  color: var(--accent-text);
+}
+.stage.s-running .stage-mark::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: 50%;
+  border: 1.5px solid transparent;
+  border-top-color: var(--accent-text);
+  animation: spin 1.6s linear infinite;
+}
+.stage-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.stage.s-running .stage-label,
+.stage.s-running .stage-state-text,
+.stage.s-running .stage-clock {
+  color: var(--accent-text);
 }
 .stage.s-running .stage-state-text {
-  color: var(--ink);
   font-weight: 500;
 }
 .stage.s-done .stage-mark {
@@ -749,7 +809,7 @@ button {
   animation: enter 200ms var(--ease);
 }
 .badge.s-running {
-  color: var(--ink);
+  color: var(--accent-text);
 }
 .badge.s-done {
   color: var(--ok);
@@ -1158,6 +1218,10 @@ button {
 }
 
 /* Empty states */
+.empty-line {
+  padding: 14px 0 4px;
+  font-size: 14px;
+}
 .empty {
   padding: 28px 0;
 }
@@ -1554,7 +1618,17 @@ button {
   }
 }
 
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  /* The arc stays still: the accent and the "Running" text carry the state. */
+  .stage.s-running .stage-mark::after {
+    animation: none;
+  }
   *,
   *::before,
   *::after {

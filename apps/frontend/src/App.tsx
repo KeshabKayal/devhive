@@ -27,6 +27,12 @@ import { Pipeline } from './components/Pipeline';
 import { RunLog, type LogFilter } from './components/RunLog';
 import { ActivityTable } from './components/ActivityTable';
 import { Dialog } from './components/Dialog';
+import { AGENTS } from './components/agents';
+import { useNow } from './hooks/useNow';
+import { timeAgo } from './lib/format';
+
+const SOURCE_URL = 'https://github.com/KeshabKayal/devhive';
+const AUTHOR_URL = 'https://github.com/KeshabKayal';
 
 const loadConfig = () => api.config();
 
@@ -44,6 +50,18 @@ const CONNECTION_TEXT: Record<ConnectionState, string> = {
 
 const NEXT_THEME: Record<ThemePref, ThemePref> = { system: 'light', light: 'dark', dark: 'system' };
 const THEME_ICON = { system: Monitor, light: Sun, dark: Moon } as const;
+
+/** The GitHub mark (lucide has no brand icons). */
+function GitHubMark() {
+  return (
+    <svg className="gh-mark" width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+      <path
+        fill="currentColor"
+        d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"
+      />
+    </svg>
+  );
+}
 
 function Logo() {
   return (
@@ -243,7 +261,17 @@ function App() {
 
   const { groups, system } = useMemo(() => groupLogs(logs), [logs]);
   const jobsById = useMemo(() => new Map<string, JobSummary>(jobs.map((j) => [j.id, j])), [jobs]);
-  const pipeline = useMemo(() => buildPipeline(jobs, triggerLabel), [jobs, triggerLabel]);
+  const activityByJob = useMemo(
+    () => new Map(groups.map((g) => [g.jobId, g.attempts[g.attempts.length - 1]?.activity ?? null])),
+    [groups],
+  );
+  const pipeline = useMemo(
+    () => buildPipeline(jobs, triggerLabel, (j) => activityByJob.get(j.id) ?? null),
+    [jobs, triggerLabel, activityByJob],
+  );
+  // Keeps "Last run, 5 min ago" current.
+  const now = useNow(pipeline.endedAt !== null, 30_000);
+  const logEmpty = groups.length === 0;
   const filteredRepos = repos.filter((r) => r.full_name.toLowerCase().includes(repoSearch.toLowerCase()));
   const demo = config?.demo;
   const ThemeIcon = THEME_ICON[theme];
@@ -253,11 +281,57 @@ function App() {
     ? 'Loading the latest run…'
     : jobs.length === 0
       ? 'Nothing has run yet.'
-      : pipeline.hidden
-        ? 'Latest run, on a private repository'
-        : `Latest run${pipeline.isDemo ? ' · demo' : ''} · ${pipeline.repo}`;
+      : [
+          pipeline.live ? 'Running now' : `Last run, ${pipeline.endedAt ? timeAgo(pipeline.endedAt, now) : 'earlier'}`,
+          pipeline.isDemo ? 'demo' : null,
+          pipeline.hidden ? 'private repository' : pipeline.repo,
+        ]
+          .filter(Boolean)
+          .join(' · ');
 
   // ── Render ────────────────────────────────────
+
+  const logSection = (
+    <section className="block" aria-labelledby="log-title">
+      <div className="section-head">
+        <h2 id="log-title">Run log</h2>
+        {!logEmpty && (
+          <div className="segmented" role="group" aria-label="Show runs for">
+            {(['all', 'auto-pr', 'code-review', 'auto-document'] as LogFilter[]).map((f) => (
+              <button key={f} type="button" aria-pressed={logFilter === f} onClick={() => setLogFilter(f)}>
+                {f === 'all' ? 'All' : AGENTS[f].label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      <RunLog groups={groups} jobsById={jobsById} filter={logFilter} />
+      {system.length > 0 && (
+        <details className="raw raw-system">
+          <summary>
+            Connection log <span className="muted">({system.length})</span>
+          </summary>
+          <ol className="raw-lines">
+            {system.map((l) => (
+              <li key={l.id}>
+                <time>{l.time}</time>
+                <span>{l.message}</span>
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+    </section>
+  );
+
+  const activitySection = (
+    <section className="block" aria-labelledby="activity-title">
+      <div className="section-head">
+        <h2 id="activity-title">Recent activity</h2>
+      </div>
+      <ActivityTable jobs={jobs} loaded={jobsLoaded} />
+    </section>
+  );
 
   return (
     <div className="app">
@@ -275,6 +349,11 @@ function App() {
               <span className="conn-dot" aria-hidden="true" />
               {CONNECTION_TEXT[connection]}
             </span>
+            <a className="topbar-link" href={SOURCE_URL} target="_blank" rel="noopener noreferrer">
+              <GitHubMark />
+              <span className="topbar-link-text">Source</span>
+              <span className="sr-only"> code on GitHub (opens in a new tab)</span>
+            </a>
             <button
               type="button"
               className="icon-btn"
@@ -467,46 +546,29 @@ function App() {
           </aside>
         </section>
 
-        <section className="block" aria-labelledby="log-title">
-          <div className="section-head">
-            <h2 id="log-title">Run log</h2>
-            <div className="segmented" role="group" aria-label="Show runs for">
-              {(['all', 'auto-pr', 'code-review', 'auto-document'] as LogFilter[]).map((f) => (
-                <button key={f} type="button" aria-pressed={logFilter === f} onClick={() => setLogFilter(f)}>
-                  {f === 'all' ? 'All' : f === 'auto-pr' ? 'Auto-PR' : f === 'code-review' ? 'Review' : 'Docs'}
-                </button>
-              ))}
-            </div>
-          </div>
-          <RunLog groups={groups} jobsById={jobsById} filter={logFilter} />
-          {system.length > 0 && (
-            <details className="raw raw-system">
-              <summary>
-                Connection log <span className="muted">({system.length})</span>
-              </summary>
-              <ol className="raw-lines">
-                {system.map((l) => (
-                  <li key={l.id}>
-                    <time>{l.time}</time>
-                    <span>{l.message}</span>
-                  </li>
-                ))}
-              </ol>
-            </details>
-          )}
-        </section>
-
-        <section className="block" aria-labelledby="activity-title">
-          <div className="section-head">
-            <h2 id="activity-title">Recent activity</h2>
-          </div>
-          <ActivityTable jobs={jobs} loaded={jobsLoaded} />
-        </section>
+        {/* Until something runs on this page, past results lead and the log is one line. */}
+        {logEmpty ? (
+          <>
+            {activitySection}
+            {logSection}
+          </>
+        ) : (
+          <>
+            {logSection}
+            {activitySection}
+          </>
+        )}
       </main>
 
       <footer className="footer">
         <p>
-          Webhooks verified with HMAC-SHA256 · jobs queued in Postgres (pg-boss) · Gemini · Express and React
+          <span>Webhooks verified with HMAC-SHA256 · jobs queued in Postgres (pg-boss) · Gemini · Express and React</span>
+          <span>
+            Built by{' '}
+            <a href={AUTHOR_URL} target="_blank" rel="noopener noreferrer">
+              Keshab Kayal
+            </a>
+          </span>
         </p>
       </footer>
 
