@@ -136,7 +136,7 @@ jobs:
     timeout-minutes: 15
     environment:
       name: production
-      url: ${{ steps.deploy.outputs.webapp-url }}
+      url: ${{ steps.app-url.outputs.url }}
     concurrency:
       group: deploy-production
       cancel-in-progress: false
@@ -155,6 +155,33 @@ jobs:
           echo "::error title=AZURE_WEBAPP_NAME missing::Set the repository variable AZURE_WEBAPP_NAME (Settings → Secrets and variables → Actions → Variables) to the App Service name."
           exit 1
 
+      - name: Resolve the app's URL
+        id: app-url
+        if: env.HAS_PUBLISH_PROFILE == 'true'
+        # New App Service apps get a unique default host name
+        # (name-<random>.<region>-01.azurewebsites.net), so never assume
+        # <name>.azurewebsites.net. Use the AZURE_WEBAPP_HOSTNAME variable if set
+        # (e.g. a custom domain), else the destinationAppUrl in the publish profile.
+        # Resolved before deploying so a bad configuration fails before anything changes.
+        env:
+          APP_HOSTNAME: ${{ vars.AZURE_WEBAPP_HOSTNAME }}
+          PUBLISH_PROFILE: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+        run: |
+          if [ -n "$APP_HOSTNAME" ]; then
+            source="repository variable AZURE_WEBAPP_HOSTNAME"
+            host="$APP_HOSTNAME"
+          else
+            source="publish profile (destinationAppUrl)"
+            host="$(printf '%s' "$PUBLISH_PROFILE" | grep -o 'destinationAppUrl="[^"]*"' | head -n 1 | sed -E 's/^destinationAppUrl="(.*)"$/\1/' || true)"
+          fi
+          host="${host#http://}"; host="${host#https://}"; host="${host%%/*}"
+          if ! [[ "$host" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]]; then
+            echo "::error title=App host name unknown::Could not read a host name from the $source. Set the repository variable AZURE_WEBAPP_HOSTNAME to the Web App's Default domain (Overview page), e.g. devhive-api-abc123.eastasia-01.azurewebsites.net."
+            exit 1
+          fi
+          echo "App URL: https://$host (from the $source)"
+          echo "url=https://$host" >> "$GITHUB_OUTPUT"
+
       - name: Deploy image
         id: deploy
         if: env.HAS_PUBLISH_PROFILE == 'true'
@@ -169,11 +196,9 @@ jobs:
         # App Service pulls and warms the new container, then swaps it in (overlapped
         # recycle). Poll the public health check until it answers.
         env:
-          # The action reports the app's real URL (new apps may have a unique, region-suffixed host name).
-          WEBAPP_URL: ${{ steps.deploy.outputs.webapp-url }}
+          APP_URL: ${{ steps.app-url.outputs.url }}
         run: |
-          base="${WEBAPP_URL:-https://${AZURE_WEBAPP_NAME}.azurewebsites.net}"
-          url="${base%/}/api/health"
+          url="${APP_URL}/api/health"
           for _ in $(seq 1 40); do
             if curl -fsS --max-time 10 "$url"; then echo; echo "Healthy: $url"; exit 0; fi
             sleep 15

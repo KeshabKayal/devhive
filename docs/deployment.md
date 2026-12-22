@@ -104,7 +104,7 @@ az webapp create -g portfolio-rg -p shared-linux-b1 -n devhive-api \
   --container-registry-url https://ghcr.io
 ```
 
-Note the app's URL from **Overview → Default domain**. New apps can get a unique host name such as `devhive-api-a1b2c3.eastasia-01.azurewebsites.net`. Use whatever it shows wherever this guide says `<api-host>`.
+- [ ] Copy the app's host name from **Overview → Default domain**. New apps get a **unique** default host name such as `devhive-api-a1b2c3d4e5f6g7h8.eastasia-01.azurewebsites.net`, **not** `devhive-api.azurewebsites.net`. That host name is `<api-host>` everywhere in this guide. Don't build it from the app's name.
 
 ## 5. App settings
 
@@ -200,8 +200,9 @@ az webapp log config -g portfolio-rg -n devhive-api --docker-container-logging f
 - [ ] Web App → **Overview → Download publish profile**. Treat the file as a password and delete it after this step.
 - [ ] Repo → Settings → Secrets and variables → Actions:
   - **Secrets** → New: `AZURE_WEBAPP_PUBLISH_PROFILE` = the entire XML content of that file
-  - **Variables** → New: `AZURE_WEBAPP_NAME` = `devhive-api` (the Web App's name, not its host name)
-- [ ] Actions → CI/CD → Run workflow (on `main`). The `deploy` job deploys `ghcr.io/<owner>/devhive-api:<commit sha>` and waits until `/api/health` answers.
+  - **Variables** → New: `AZURE_WEBAPP_NAME` = `devhive-api` (the Web App's **name**, not its host name)
+  - **Variables** → New, *optional*: `AZURE_WEBAPP_HOSTNAME` = `<api-host>`, or your custom domain. Without it, the workflow reads the host name from the publish profile's `destinationAppUrl`, which already holds the unique default domain. Set it if you add a custom domain, or if the deploy job fails with *"App host name unknown"*.
+- [ ] Actions → CI/CD → Run workflow (on `main`). The `deploy` job works out the app URL (it logs `App URL: https://<api-host> (from the …)`), deploys `ghcr.io/<owner>/devhive-api:<commit sha>`, then waits until `https://<api-host>/api/health` answers. Check that the logged URL matches **Overview → Default domain**.
 
 Each later push to `main` runs checks → image → deploy. Azure starts the new container next to the old one, waits for it to warm up, switches traffic, then sends SIGTERM to the old one, which has 90 s to drain:
 
@@ -267,3 +268,5 @@ Either way works; both use the same URL and secret.
 | `GITHUB_TOKEN` | New PAT in GitHub → Azure app setting | Delete the old PAT. |
 | `GEMINI_API_KEY` | New key in AI Studio → Azure app setting | Delete the old key. |
 | Publish profile | Web App → Overview → **Reset publish profile** | Download it again and update the `AZURE_WEBAPP_PUBLISH_PROFILE` secret. |
+
+If you add a custom domain later, set `AZURE_WEBAPP_HOSTNAME` (repository variable) and `PUBLIC_API_URL` (app setting) to it, and update `VITE_API_URL` in Vercel and the webhook URL.

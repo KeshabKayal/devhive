@@ -108,8 +108,9 @@ describe('loadEnv', () => {
 
 describe('Azure App Service settings', () => {
   it('derives the public URL from WEBSITE_HOSTNAME', () => {
-    const env = loadEnv({ ...prod, WEBSITE_HOSTNAME: 'devhive-api.azurewebsites.net', WEBSITES_CONTAINER_STOP_TIME_LIMIT: '90' });
-    expect(env.PUBLIC_BASE_URL).toBe('https://devhive-api.azurewebsites.net');
+    // New apps get a unique, region-scoped default host name; WEBSITE_HOSTNAME carries the real one.
+    const env = loadEnv({ ...prod, WEBSITE_HOSTNAME: 'devhive-api-a1b2c3d4e5f6g7h8.eastasia-01.azurewebsites.net', WEBSITES_CONTAINER_STOP_TIME_LIMIT: '90' });
+    expect(env.PUBLIC_BASE_URL).toBe('https://devhive-api-a1b2c3d4e5f6g7h8.eastasia-01.azurewebsites.net');
     expect(env.warnings).toEqual([]);
   });
 

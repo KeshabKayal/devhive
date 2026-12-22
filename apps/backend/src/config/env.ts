@@ -60,7 +60,7 @@ const baseSchema = z.object({
   FRONTEND_URL: optionalString,
   PUBLIC_API_URL: optionalString,
   RENDER_EXTERNAL_URL: optionalString,
-  /** Set by Azure App Service: the app's default host name (e.g. devhive-api.azurewebsites.net). */
+  /** Set by Azure App Service: the app's default host name, e.g. devhive-api-a1b2c3.eastasia-01.azurewebsites.net (new apps get a unique one). */
   WEBSITE_HOSTNAME: optionalString,
   /** Azure App Service: seconds between SIGTERM and SIGKILL (default 5, max 120). */
   WEBSITES_CONTAINER_STOP_TIME_LIMIT: z.preprocess(
