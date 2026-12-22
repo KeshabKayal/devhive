@@ -63,7 +63,7 @@ export function createApp(deps: AppDeps): Express {
   const app = express();
 
   app.disable('x-powered-by');
-  // The platform (Azure App Service, Render) terminates TLS in front of the app; trust its
+  // The platform (Azure App Service) terminates TLS in front of the app; trust its
   // X-Forwarded-For so req.ip is the client. Azure appends the client port, so strip it first.
   app.set('trust proxy', env.TRUST_PROXY);
   app.use(normalizeForwardedHeaders);

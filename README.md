@@ -194,7 +194,6 @@ packages/
 docs/deployment.md         Deployment checklist
 Dockerfile                 API image (multi-stage, non-root)
 .github/workflows/ci.yml   CI/CD: checks → image → Azure deploy
-render.yaml                Alternative Render blueprint
 ```
 
 ## Future work

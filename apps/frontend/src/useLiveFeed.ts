@@ -29,8 +29,8 @@ function upsertJob(jobs: JobSummary[], job: JobSummary): JobSummary[] {
 
 /**
  * Live connection to the API: log lines, agent status and job updates.
- * Reconnects with exponential backoff (the free Render instance may be
- * waking up), and re-authenticates as admin when a token is present.
+ * Reconnects with exponential backoff (the API restarts on every deploy),
+ * and re-authenticates as admin when a token is present.
  */
 export function useLiveFeed(token: string | null) {
   const [logs, setLogs] = useState<LogEntry[]>([]);

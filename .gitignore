@@ -24,7 +24,6 @@ out/
 
 # Local tooling
 .vercel/
-.render/
 
 # IDE files
 .vscode/
