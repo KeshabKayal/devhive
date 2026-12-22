@@ -2,6 +2,7 @@ import { GoogleGenAI } from '@google/genai';
 import { NonRetryableError } from '../errors.js';
 import { errorMessage } from '../logger.js';
 import type { LlmCallRecord } from '../jobs/store.js';
+import { GeminiRequestError, GeminiUnavailableError } from './errors.js';
 
 /** The subset of the Gemini SDK we use; injectable so tests can fake it. */
 export type RawGenerate = (args: {
@@ -191,7 +192,7 @@ export class GeminiClient {
         }
         if (req.signal?.aborted) throw req.signal.reason;
         if (!isRetryable(err)) {
-          throw new NonRetryableError(`Gemini request failed (${statusOf(err) ?? 'error'}): ${errorMessage(err)}`, { cause: err });
+          throw new GeminiRequestError(statusOf(err), err);
         }
         lastError = err;
         if (attempt < maxRetries) {
@@ -203,8 +204,6 @@ export class GeminiClient {
       }
     }
 
-    throw new Error(`Gemini unavailable after ${maxRetries + 1} attempts: ${errorMessage(lastError)}`, {
-      cause: lastError,
-    });
+    throw new GeminiUnavailableError(maxRetries + 1, statusOf(lastError), lastError);
   }
 }

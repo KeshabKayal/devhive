@@ -15,6 +15,7 @@ import { JobService, QUEUE_NAME } from '../../src/jobs/service.js';
 import { JobWorker, NonRetryableError, type AgentRunner } from '../../src/jobs/worker.js';
 import { silentLogger } from '../../src/logger.js';
 import { tryAcquireJobLease } from '../../src/jobs/lease.js';
+import { GeminiRequestError, GEMINI_PUBLIC_MESSAGES } from '../../src/ai/errors.js';
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -225,6 +226,28 @@ describe.skipIf(!url)('durable job queue (Postgres + pg-boss)', () => {
     await worker.stop(1_000);
     expect(calls).toBe(1);
     expect((await jobStatus(res.jobId))?.error).toContain('path not allowed');
+  });
+
+  it('stores the short public message for a Gemini failure, not the raw API error', async () => {
+    const res = await jobs.handleWebhook({ deliveryId: deliveryId(), event: 'issues', payload: issueEvent('opened') });
+    if (res.status !== 'enqueued') throw new Error('expected enqueued');
+    const raw = Object.assign(
+      new Error('{"error":{"code":400,"message":"User location is not supported for the API use.","status":"FAILED_PRECONDITION"}}'),
+      { status: 400 },
+    );
+    const worker = new JobWorker({
+      boss,
+      pool,
+      logger: silentLogger,
+      run: async () => {
+        throw new GeminiRequestError(400, raw);
+      },
+      publish: async () => {},
+    });
+    await worker.start();
+    await waitFor(async () => (await jobStatus(res.jobId))?.status === 'failed');
+    await worker.stop(1_000);
+    expect((await jobStatus(res.jobId))?.error).toBe(GEMINI_PUBLIC_MESSAGES['unsupported-location']);
   });
 
   it('on shutdown, aborts a job that overruns the grace period and requeues it', async () => {

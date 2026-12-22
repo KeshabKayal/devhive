@@ -6,6 +6,7 @@ import { errorMessage } from '../logger.js';
 import { jobStore } from './store.js';
 import { QUEUE_NAME } from './service.js';
 import { NonRetryableError } from '../errors.js';
+import { publicErrorMessage } from '../ai/errors.js';
 import type { LlmCallRecord } from './store.js';
 import { JobBusyError, tryAcquireJobLease } from './lease.js';
 
@@ -159,7 +160,8 @@ export class JobWorker {
       const message = errorMessage(err);
       const shutdown = signal.aborted && signal.reason instanceof ShutdownAbort;
       const final = !shutdown && (err instanceof NonRetryableError || retryCount >= RETRY_LIMIT);
-      await jobStore.markFailed(pool, jobId, shutdown ? 'interrupted by deploy; requeued' : message, final);
+      // The job row is shown on the dashboard, so it gets the short message; the log keeps the full one.
+      await jobStore.markFailed(pool, jobId, shutdown ? 'interrupted by deploy; requeued' : publicErrorMessage(err), final);
       log[final ? 'error' : 'warn']('Job attempt failed', { attempt, final, error: message });
       await publish(jobId);
       // Returning normally completes the job in pg-boss (no retry); throwing schedules a retry.

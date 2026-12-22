@@ -18,6 +18,7 @@ import {
 import { checkWritablePath } from './agents/pathGuard.js';
 import { NonRetryableError } from './errors.js';
 import { errorMessage } from './logger.js';
+import { publicErrorMessage } from './ai/errors.js';
 import type { AgentContext, AgentResult } from './jobs/worker.js';
 
 /** Lines of model output echoed to the live log (the full text goes to GitHub). */
@@ -196,7 +197,8 @@ export async function runAgentJob(job: QueueJob, { signal, onLlmCall }: AgentCon
     sendStatus('SUCCESS', 'Completed job');
     return { resultUrl };
   } catch (error) {
-    const message = errorMessage(error);
+    // Visitors get a short message; the worker logs the full error server-side.
+    const message = publicErrorMessage(error);
     sendLog(`ERROR: ${message}`);
     sendStatus('ERROR', message);
     throw error;
