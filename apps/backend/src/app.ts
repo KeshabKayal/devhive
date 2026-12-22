@@ -8,6 +8,7 @@ import type { Logger } from './logger.js';
 import { errorMessage } from './logger.js';
 import { createWebhookRouter, type WebhookHandler } from './http/webhooks.js';
 import { hashIp, isAdminRequest, requireAdmin } from './http/auth.js';
+import { normalizeForwardedHeaders } from './http/forwarded.js';
 import { publicJobView } from './http/visibility.js';
 import type { DemoResult } from './jobs/demo.js';
 import * as githubApi from './github.js';
@@ -62,8 +63,10 @@ export function createApp(deps: AppDeps): Express {
   const app = express();
 
   app.disable('x-powered-by');
-  // Render terminates TLS in front of the app; trust its X-Forwarded-For so req.ip is the client.
+  // The platform (Azure App Service, Render) terminates TLS in front of the app; trust its
+  // X-Forwarded-For so req.ip is the client. Azure appends the client port, so strip it first.
   app.set('trust proxy', env.TRUST_PROXY);
+  app.use(normalizeForwardedHeaders);
 
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');

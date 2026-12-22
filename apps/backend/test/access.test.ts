@@ -184,6 +184,26 @@ describe('POST /api/demo/run', () => {
     expect((await request(app).get('/api/config')).body.demo.enabled).toBe(false);
   });
 
+  it('treats ip:port X-Forwarded-For values (Azure) as one client for the demo quota', async () => {
+    const { app, runDemo } = makeApp();
+    await request(app).post('/api/demo/run').set('X-Forwarded-For', '203.0.113.7:50001');
+    await request(app).post('/api/demo/run').set('X-Forwarded-For', '203.0.113.7:50002');
+    await request(app).post('/api/demo/run').set('X-Forwarded-For', '198.51.100.9:50003');
+    const [a, b, c] = runDemo.mock.calls.map(([ipHash]) => ipHash);
+    expect(a).toBe(b);
+    expect(a).not.toBe(c);
+  });
+
+  it('rate-limits a client whose source port changes on every connection', async () => {
+    const { app, runDemo } = makeApp();
+    const statuses: number[] = [];
+    for (let i = 0; i < 7; i++) {
+      statuses.push((await request(app).post('/api/demo/run').set('X-Forwarded-For', `203.0.113.7:${50000 + i}`)).status);
+    }
+    expect(statuses.filter((s) => s === 429).length).toBeGreaterThan(0);
+    expect(runDemo.mock.calls.length).toBeLessThanOrEqual(5);
+  });
+
   it('throttles bursts from one client before touching the database', async () => {
     const { app, runDemo } = makeApp();
     const statuses: number[] = [];
