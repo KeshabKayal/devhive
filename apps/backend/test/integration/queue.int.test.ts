@@ -14,6 +14,7 @@ import { migrate } from '../../src/db/migrations.js';
 import { JobService, QUEUE_NAME } from '../../src/jobs/service.js';
 import { JobWorker, NonRetryableError, type AgentRunner } from '../../src/jobs/worker.js';
 import { silentLogger } from '../../src/logger.js';
+import { tryAcquireJobLease } from '../../src/jobs/lease.js';
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -244,6 +245,91 @@ describe.skipIf(!url)('durable job queue (Postgres + pg-boss)', () => {
     // pg-boss has it scheduled for retry rather than completed.
     const [bossJob] = await boss.findJobs(QUEUE_NAME, { id: res.jobId } as never);
     expect(['retry', 'created']).toContain((bossJob as { state?: string } | undefined)?.state);
+  });
+
+  it('never runs a job that another instance holds the lease for', async () => {
+    const res = await jobs.handleWebhook({ deliveryId: deliveryId(), event: 'issues', payload: issueEvent('opened') });
+    if (res.status !== 'enqueued') throw new Error('expected enqueued');
+    // Another instance (e.g. the old container during an overlapped recycle) is executing it.
+    const release = await tryAcquireJobLease(pool, res.jobId);
+    expect(release).not.toBeNull();
+    expect(await tryAcquireJobLease(pool, res.jobId)).toBeNull();
+
+    let calls = 0;
+    const worker = new JobWorker({
+      boss,
+      pool,
+      logger: silentLogger,
+      run: async () => {
+        calls++;
+        return { resultUrl: null };
+      },
+      publish: async () => {},
+    });
+    await worker.start();
+    await waitFor(async () => {
+      const [bossJob] = await boss.findJobs(QUEUE_NAME, { id: res.jobId } as never);
+      return (bossJob as { state?: string } | undefined)?.state === 'retry';
+    });
+    await worker.stop(1_000);
+    await release!();
+
+    expect(calls).toBe(0);
+    // The row is untouched: it belongs to the instance holding the lease.
+    expect(await jobStatus(res.jobId)).toMatchObject({ status: 'queued', attempts: 0 });
+    // Once released, the lease is available again.
+    const again = await tryAcquireJobLease(pool, res.jobId);
+    expect(again).not.toBeNull();
+    await again!();
+  });
+
+  it('skips a job that already reached a final state', async () => {
+    const res = await jobs.handleWebhook({ deliveryId: deliveryId(), event: 'issues', payload: issueEvent('opened') });
+    if (res.status !== 'enqueued') throw new Error('expected enqueued');
+    await pool.query("UPDATE devhive.jobs SET status = 'failed', error = 'final' WHERE id = $1", [res.jobId]);
+    let calls = 0;
+    const worker = new JobWorker({ boss, pool, logger: silentLogger, run: async () => { calls++; return { resultUrl: null }; }, publish: async () => {} });
+    await worker.start();
+    await waitFor(async () => {
+      const [bossJob] = await boss.findJobs(QUEUE_NAME, { id: res.jobId } as never);
+      return (bossJob as { state?: string } | undefined)?.state === 'completed';
+    });
+    await worker.stop(1_000);
+    expect(calls).toBe(0);
+    expect((await jobStatus(res.jobId))?.error).toBe('final');
+  });
+
+  it('runs each job exactly once while two instances overlap (deploy)', async () => {
+    const ids: string[] = [];
+    for (let i = 0; i < 5; i++) { // maxQueueSize is 5 in this suite
+      const res = await jobs.handleWebhook({ deliveryId: deliveryId(), event: 'issues', payload: issueEvent('opened', 100 + i) });
+      if (res.status !== 'enqueued') throw new Error('expected enqueued');
+      ids.push(res.jobId);
+    }
+    const ran: string[] = [];
+    const runner: AgentRunner = async (job) => {
+      ran.push(job.id);
+      await new Promise((r) => setTimeout(r, 50));
+      return { resultUrl: null };
+    };
+    const oldBoss = boss;
+    const newerBoss = await newBoss();
+    const oldWorker = new JobWorker({ boss: oldBoss, pool, logger: silentLogger, run: runner, publish: async () => {} });
+    const newWorker = new JobWorker({ boss: newerBoss, pool, logger: silentLogger, run: runner, publish: async () => {} });
+    await Promise.all([oldWorker.start(), newWorker.start()]);
+    try {
+      await waitFor(async () => {
+        const { rows } = await pool.query<{ n: number }>(
+          "SELECT count(*)::int AS n FROM devhive.jobs WHERE status = 'succeeded' AND id = ANY($1::uuid[])",
+          [ids],
+        );
+        return rows[0]?.n === ids.length;
+      }, 30_000);
+    } finally {
+      await Promise.all([oldWorker.stop(1_000), newWorker.stop(1_000)]);
+      await newerBoss.stop({ graceful: false, close: true, timeout: 2_000 }).catch(() => {});
+    }
+    expect([...ran].sort()).toEqual([...ids].sort());
   });
 
   it('lets a running job finish when it completes within the grace period', async () => {

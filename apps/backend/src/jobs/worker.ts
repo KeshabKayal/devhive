@@ -7,6 +7,7 @@ import { jobStore } from './store.js';
 import { QUEUE_NAME } from './service.js';
 import { NonRetryableError } from '../errors.js';
 import type { LlmCallRecord } from './store.js';
+import { JobBusyError, tryAcquireJobLease } from './lease.js';
 
 export { NonRetryableError };
 
@@ -40,6 +41,10 @@ export interface JobWorkerOptions {
  * Durability: a job that is running when the process dies stays "active" in
  * pg-boss; once its heartbeat lapses pg-boss hands it to the next worker, so
  * nothing is lost across deploys or crashes.
+ *
+ * At most once at a time: every run holds a Postgres lease (see lease.ts), so
+ * overlapping instances during a deploy can never execute the same job together,
+ * and a job that already reached a final state is never executed again.
  */
 export class JobWorker {
   private inFlight: { promise: Promise<void>; abort: AbortController; jobId: string } | null = null;
@@ -109,15 +114,30 @@ export class JobWorker {
   }
 
   private async process(jobId: string, retryCount: number, signal: AbortSignal): Promise<void> {
-    const { pool, logger, run, publish } = this.opts;
-    const log = logger.child({ jobId });
+    const log = this.opts.logger.child({ jobId });
+    const release = await tryAcquireJobLease(this.opts.pool, jobId);
+    if (!release) {
+      // Leave the row alone: it belongs to the instance that is running the job.
+      log.warn('Job is already running on another instance; retrying later');
+      throw new JobBusyError(jobId);
+    }
+    try {
+      await this.execute(jobId, retryCount, signal, log);
+    } finally {
+      await release();
+    }
+  }
+
+  private async execute(jobId: string, retryCount: number, signal: AbortSignal, log: Logger): Promise<void> {
+    const { pool, run, publish } = this.opts;
+    // Read the row only once the lease is held, so the status check cannot race another instance.
     const job = await jobStore.getQueueJob(pool, jobId);
     if (!job) {
       log.warn('Job row not found; skipping');
       return;
     }
-    if (job.status === 'succeeded') {
-      log.info('Job already succeeded; skipping duplicate execution');
+    if (job.status === 'succeeded' || job.status === 'failed') {
+      log.info('Job already finished; skipping duplicate execution', { status: job.status });
       return;
     }
 
