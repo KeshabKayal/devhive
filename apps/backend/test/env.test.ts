@@ -105,3 +105,40 @@ describe('loadEnv', () => {
     expect(problems.some((p) => p.startsWith('DATABASE_CA_CERT'))).toBe(true);
   });
 });
+
+describe('Azure App Service settings', () => {
+  it('derives the public URL from WEBSITE_HOSTNAME', () => {
+    const env = loadEnv({ ...prod, WEBSITE_HOSTNAME: 'devhive-api.azurewebsites.net', WEBSITES_CONTAINER_STOP_TIME_LIMIT: '90' });
+    expect(env.PUBLIC_BASE_URL).toBe('https://devhive-api.azurewebsites.net');
+    expect(env.warnings).toEqual([]);
+  });
+
+  it('prefers an explicit PUBLIC_API_URL (custom domain)', () => {
+    const env = loadEnv({ ...prod, WEBSITE_HOSTNAME: 'x.azurewebsites.net', PUBLIC_API_URL: 'https://api.example.com/' });
+    expect(env.PUBLIC_BASE_URL).toBe('https://api.example.com');
+  });
+
+  it('refuses to start when the stop limit is shorter than the shutdown takes', () => {
+    const problems = problemsFor({ ...prod, SHUTDOWN_GRACE_MS: '60000', WEBSITES_CONTAINER_STOP_TIME_LIMIT: '30' });
+    expect(problems).toEqual([expect.stringMatching(/WEBSITES_CONTAINER_STOP_TIME_LIMIT \(30s\) must be at least .* = 75s/)]);
+  });
+
+  it('accepts a stop limit that covers grace + overhead', () => {
+    expect(problemsFor({ ...prod, SHUTDOWN_GRACE_MS: '60000', WEBSITES_CONTAINER_STOP_TIME_LIMIT: '90' })).toEqual([]);
+  });
+
+  it('rejects stop limits above Azure’s maximum', () => {
+    expect(problemsFor({ ...prod, WEBSITES_CONTAINER_STOP_TIME_LIMIT: '300' })).toEqual([
+      expect.stringMatching(/WEBSITES_CONTAINER_STOP_TIME_LIMIT must be at most 120/),
+    ]);
+  });
+
+  it('warns (but starts) on Azure when the stop limit is not visible', () => {
+    const env = loadEnv({ ...prod, WEBSITE_HOSTNAME: 'x.azurewebsites.net' });
+    expect(env.warnings).toEqual([expect.stringMatching(/Azure's default is 5s; make sure the app setting is at least 40s/)]);
+  });
+
+  it('does not warn off Azure', () => {
+    expect(loadEnv(prod).warnings).toEqual([]);
+  });
+});

@@ -18,6 +18,17 @@ const optionalString = z.preprocess(emptyToUndefined, z.string().optional());
 const intWithDefault = (def: number, min = 1) =>
   z.preprocess(emptyToUndefined, z.coerce.number().int().min(min).default(def));
 
+/**
+ * Time the shutdown sequence needs after the grace period: aborting the job and
+ * waiting for it to unwind (≤5 s), closing WebSockets, stopping pg-boss (≤5 s)
+ * and the pool. The process force-exits at SHUTDOWN_GRACE_MS + this.
+ */
+export const SHUTDOWN_OVERHEAD_MS = 15_000;
+
+/** Azure App Service's own default and maximum for WEBSITES_CONTAINER_STOP_TIME_LIMIT (seconds). */
+const AZURE_DEFAULT_STOP_SECONDS = 5;
+const AZURE_MAX_STOP_SECONDS = 120;
+
 const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 
 const baseSchema = z.object({
@@ -49,6 +60,13 @@ const baseSchema = z.object({
   FRONTEND_URL: optionalString,
   PUBLIC_API_URL: optionalString,
   RENDER_EXTERNAL_URL: optionalString,
+  /** Set by Azure App Service: the app's default host name (e.g. devhive-api.azurewebsites.net). */
+  WEBSITE_HOSTNAME: optionalString,
+  /** Azure App Service: seconds between SIGTERM and SIGKILL (default 5, max 120). */
+  WEBSITES_CONTAINER_STOP_TIME_LIMIT: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().int().min(1).max(AZURE_MAX_STOP_SECONDS, `must be at most ${AZURE_MAX_STOP_SECONDS} (Azure's maximum)`).optional(),
+  ),
   ADMIN_TOKEN: optionalString,
   TRUST_PROXY: intWithDefault(1, 0),
 
@@ -97,10 +115,39 @@ function crossFieldProblems(raw: Record<string, string | undefined>): string[] {
   if (publicUrl && !isHttpOrigin(publicUrl.replace(/\/+$/, ''))) {
     problems.push('PUBLIC_API_URL must be an http(s) URL without a path, like https://api.example.com');
   }
+  // The platform must wait longer than our own shutdown takes, or a running job is
+  // SIGKILLed mid-write instead of finishing or being requeued cleanly.
+  const stopLimit = Number(get('WEBSITES_CONTAINER_STOP_TIME_LIMIT'));
+  const grace = Number(get('SHUTDOWN_GRACE_MS') ?? 25_000);
+  if (Number.isInteger(stopLimit) && stopLimit > 0 && Number.isFinite(grace) && grace + SHUTDOWN_OVERHEAD_MS > stopLimit * 1000) {
+    const needed = Math.ceil((grace + SHUTDOWN_OVERHEAD_MS) / 1000);
+    problems.push(
+      `WEBSITES_CONTAINER_STOP_TIME_LIMIT (${stopLimit}s) ` +
+        `must be at least SHUTDOWN_GRACE_MS + ${SHUTDOWN_OVERHEAD_MS / 1000}s = ${needed}s, or running jobs are killed mid-deploy. ` +
+        `Raise it (max ${AZURE_MAX_STOP_SECONDS}) or lower SHUTDOWN_GRACE_MS.`,
+    );
+  }
   if (get('DATABASE_SSL') === 'verify' && !get('DATABASE_CA_CERT')) {
     problems.push('DATABASE_CA_CERT is required when DATABASE_SSL=verify');
   }
   return problems;
+}
+
+/**
+ * On Azure the stop limit may not be visible inside the container (Azure does not
+ * inject every WEBSITES_* setting), so a missing value is a warning, not an error.
+ */
+function startupWarnings(e: z.infer<typeof baseSchema>): string[] {
+  const warnings: string[] = [];
+  if (e.WEBSITE_HOSTNAME && e.WEBSITES_CONTAINER_STOP_TIME_LIMIT === undefined) {
+    const needed = Math.ceil((e.SHUTDOWN_GRACE_MS + SHUTDOWN_OVERHEAD_MS) / 1000);
+    warnings.push(
+      `Running on Azure App Service but WEBSITES_CONTAINER_STOP_TIME_LIMIT is not visible to the app. ` +
+        `Azure's default is ${AZURE_DEFAULT_STOP_SECONDS}s; make sure the app setting is at least ${needed}s, ` +
+        `otherwise running jobs are killed mid-deploy (they are retried, but their GitHub writes may be partial).`,
+    );
+  }
+  return warnings;
 }
 
 function splitOrigins(value: string | undefined): string[] {
@@ -126,6 +173,8 @@ export interface Env extends Omit<Parsed, 'FRONTEND_URL' | 'DATABASE_SSL'> {
   PUBLIC_BASE_URL: string | undefined;
   isProduction: boolean;
   isDevelopment: boolean;
+  /** Non-fatal configuration concerns, logged once at startup. */
+  warnings: string[];
   /** True when signatures may be skipped (development without a secret). */
   allowUnsignedWebhooks: boolean;
 }
@@ -164,7 +213,12 @@ export function loadEnv(source: Record<string, string | undefined>): Env {
     ...e,
     FRONTEND_ORIGINS: origins.length > 0 ? origins : ['http://localhost:5173'],
     DATABASE_SSL: e.DATABASE_SSL ?? (isProduction ? 'require' : 'disable'),
-    PUBLIC_BASE_URL: (e.PUBLIC_API_URL ?? e.RENDER_EXTERNAL_URL)?.replace(/\/+$/, ''),
+    PUBLIC_BASE_URL: (
+      e.PUBLIC_API_URL ??
+      e.RENDER_EXTERNAL_URL ??
+      (e.WEBSITE_HOSTNAME ? `https://${e.WEBSITE_HOSTNAME}` : undefined)
+    )?.replace(/\/+$/, ''),
+    warnings: startupWarnings(e),
     isProduction,
     isDevelopment,
     allowUnsignedWebhooks: isDevelopment && !e.GITHUB_WEBHOOK_SECRET,

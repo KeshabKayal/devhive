@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import { PgBoss } from 'pg-boss';
-import { EnvValidationError, loadEnv, type Env } from './config/env.js';
+import { EnvValidationError, loadEnv, SHUTDOWN_OVERHEAD_MS, type Env } from './config/env.js';
 import { createLogger, errorMessage } from './logger.js';
 import { configureAI } from './ai.js';
 import { createApp } from './app.js';
@@ -95,6 +95,7 @@ async function main(): Promise<void> {
     listJobs: (limit) => jobStore.listRecent(pool, limit),
     runDemo: demo.enabled ? (ipHash, opts) => demo.run(ipHash, opts) : undefined,
   });
+  for (const warning of env.warnings) logger.warn(warning);
   const server = app.listen(env.PORT, () => {
     logger.info('Backend server listening', { port: env.PORT, nodeEnv: env.NODE_ENV });
   });
@@ -107,7 +108,9 @@ async function main(): Promise<void> {
   });
 
   // ── Graceful shutdown ──────────────────────────
-  // Render sends SIGTERM on every deploy. Order matters:
+  // The platform sends SIGTERM on every deploy/restart and SIGKILLs after its stop limit
+  // (Azure: WEBSITES_CONTAINER_STOP_TIME_LIMIT; validated in env.ts to exceed
+  // SHUTDOWN_GRACE_MS + SHUTDOWN_OVERHEAD_MS). Order matters:
   //   1. stop accepting work (new webhooks get 503 → GitHub can redeliver)
   //   2. let the running job finish, or abort + requeue it after the grace period
   //   3. close WebSocket clients (they auto-reconnect to the new instance)
@@ -120,7 +123,7 @@ async function main(): Promise<void> {
     const hardExit = setTimeout(() => {
       logger.error('Shutdown timed out; forcing exit');
       process.exit(1);
-    }, env.SHUTDOWN_GRACE_MS + 15_000);
+    }, env.SHUTDOWN_GRACE_MS + SHUTDOWN_OVERHEAD_MS);
     hardExit.unref();
 
     jobs.stopAccepting();
