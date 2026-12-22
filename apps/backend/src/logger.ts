@@ -1,7 +1,7 @@
 /**
  * Minimal structured (JSON lines) logger.
  *
- * One JSON object per line, so Render's log viewer and any log drain can parse
+ * One JSON object per line, so the platform's log viewer and any log drain can parse
  * it. Values under secret-looking keys are redacted, so a stray
  * `log.info('x', { token })` cannot leak a credential.
  */

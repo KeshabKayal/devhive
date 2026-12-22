@@ -40,7 +40,7 @@ flowchart LR
         API[(GitHub REST API)]
     end
 
-    subgraph Render["Render: Node 22 service"]
+    subgraph Azure["Azure App Service: Node 22 container"]
         WH["POST /api/webhooks/github<br/>HMAC verify · dedupe"]
         SVC[JobService<br/>one transaction]
         W[JobWorker<br/>retries · heartbeat · drain]
@@ -100,12 +100,13 @@ sequenceDiagram
 
 | Decision | Why |
 |---|---|
-| **Durable queue (pg-boss on Postgres), not an in-memory array** | Render restarts the process on every deploy, and the free tier sleeps. With an in-memory queue, any job waiting or running at that moment was lost. pg-boss stores jobs in Postgres, retries with backoff, and uses heartbeats so a job from a crashed instance is picked up by the next one. Postgres was already needed for job history, so this adds no new infrastructure (unlike Redis plus BullMQ). |
+| **Durable queue (pg-boss on Postgres), not an in-memory array** | The host restarts the process on every deploy and settings change. With an in-memory queue, any job waiting or running at that moment was lost. pg-boss stores jobs in Postgres, retries with backoff, and uses heartbeats so a job from a crashed instance is picked up by the next one. Postgres was already needed for job history, so this adds no new infrastructure (unlike Redis plus BullMQ). |
 | **One transaction for delivery + job + enqueue** | The webhook is acknowledged only after `webhook_deliveries`, `jobs` and the pg-boss entry are committed together (pg-boss `send()` runs on the same client). A failure leaves nothing behind and GitHub's redelivery is processed normally. A success can never be enqueued twice. |
 | **Idempotency at two levels** | `X-GitHub-Delivery` is a primary key, so redeliveries are no-ops. A partial unique index on a per-target dedupe key means *opened + assigned + labeled* for one issue start a single auto-PR, and each pushed commit is reviewed once. |
 | **HMAC-SHA256 on the raw body, `timingSafeEqual`** | Anyone can POST to a public URL. The signature proves the request came from GitHub with the shared secret. It must be computed over the exact bytes received (re-serialized JSON changes whitespace and order). Constant-time comparison avoids leaking how many bytes matched. Malformed signatures return 401, never 500, and verification is only ever skipped in local development without a secret. |
 | **WebSockets for the live log** | Agents emit many small events over tens of seconds. Push beats polling for latency and request count, and a socket gives one channel for logs, status and job updates. Connections are checked against the dashboard's origin. Visitors see full detail only for the demo repo, while admins authenticate over the socket, never in the URL. |
-| **Render for the API, Vercel for the dashboard** | The API needs a long-lived process for WebSockets and the queue worker, which serverless functions can't provide. The dashboard is static and fits a CDN. |
+| **A container on Azure App Service for the API, Vercel for the dashboard** | The API needs a long-lived process for WebSockets and the queue worker, which serverless functions can't provide. The dashboard is static and fits a CDN. |
+| **Deploy-safe workers** | During a deploy, App Service runs the old and new containers side by side. Each job runs under a Postgres advisory-lock lease, so the two can never execute it together. Each GitHub write carries a job marker, so a job retried after a deploy interrupted it never posts twice. The platform's stop limit is checked at startup against the shutdown grace period. |
 | **Opt-in label + path allowlist + fenced prompts** | Issue text is attacker-controlled input to an LLM that can write to the repo. The agent only runs on maintainer-labelled issues. Untrusted text is JSON-encoded inside markers with a random boundary, separate from the system instructions. The model's output is schema-validated, and its chosen path must pass an allowlist (no `.github/`, `.env*`, manifests, lockfiles or config). A test runs a malicious issue against a fully compliant fake model to prove nothing outside the allowlist is written. |
 | **Fine-grained PAT scoped to the sandbox repo** | Least privilege for a single-tenant demo: only Contents, Issues, Pull requests and (optionally) Webhooks, on selected repos. A GitHub App is the multi-tenant answer; see [Future work](#future-work). |
 | **Fail-fast env validation (zod)** | A missing secret should stop the deploy with a clear list of problems, not surface later as a 500 or as signature checks silently disabled. |
@@ -152,13 +153,13 @@ CI runs all of the above on every push and PR, with a Postgres service container
 
 ## Deployment
 
-API on Render (`render.yaml` blueprint), dashboard on Vercel (`apps/frontend/vercel.json`), database on Supabase. The step-by-step checklist, with every value and which dashboard it goes in, is in **[docs/deployment.md](docs/deployment.md)**.
+API as a Docker image on Azure App Service, built, pushed to ghcr.io and deployed by GitHub Actions on every push to `main`. Dashboard on Vercel (`apps/frontend/vercel.json`), database on Supabase. The step-by-step checklist, with every value and which dashboard it goes in, is in **[docs/deployment.md](docs/deployment.md)**.
 
 ## API
 
 | Method | Path | Access | Purpose |
 |---|---|---|---|
-| `GET` | `/api/health` | public | Liveness (Render health check) |
+| `GET` | `/api/health` | public | Liveness (App Service health check) |
 | `GET` | `/api/ready` | public | Readiness (database reachable) |
 | `GET` | `/api/config` | public | Demo availability and limits |
 | `GET` | `/api/jobs?limit=` | public* | Recent jobs (*details outside the demo repo hidden unless admin) |
@@ -191,7 +192,9 @@ apps/
 packages/
   shared/                  Types shared by API and dashboard (jobs, WebSocket protocol)
 docs/deployment.md         Deployment checklist
-render.yaml                Render blueprint
+Dockerfile                 API image (multi-stage, non-root)
+.github/workflows/ci.yml   CI/CD: checks → image → Azure deploy
+render.yaml                Alternative Render blueprint
 ```
 
 ## Future work

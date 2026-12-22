@@ -13,7 +13,7 @@ export interface ProcessHandlerOptions {
 /**
  * Last-resort handlers. An unhandled rejection or uncaught exception means the
  * process may be in an unknown state, so log it with its stack and go through
- * the normal graceful shutdown with a non-zero exit code. Render then restarts
+ * the normal graceful shutdown with a non-zero exit code. The platform then restarts
  * the service, and any running job is requeued by pg-boss.
  */
 export function installProcessHandlers({ logger, shutdown, proc = process }: ProcessHandlerOptions): void {
