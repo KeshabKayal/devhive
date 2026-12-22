@@ -4,17 +4,21 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0a0e1a" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4f6f7" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1114" />
     <meta
       name="description"
-      content="DevHive: AI agents that open pull requests from labelled GitHub issues, review every PR, and document merges, with a live dashboard."
+      content="DevHive: GitHub agents that turn a labelled issue into a pull request, review every pull request, and document each merge. Watch them work live."
     />
-    <meta property="og:title" content="DevHive: autonomous SDLC agents for GitHub" />
+    <meta property="og:title" content="DevHive: label an issue, get a reviewed pull request" />
     <meta
       property="og:description"
-      content="Label an issue and get a PR. Every PR gets an AI review; every merge gets a changelog entry."
+      content="GitHub agents that open a pull request from a labelled issue, review every pull request, and document each merge."
     />
-    <title>DevHive: autonomous SDLC agents for GitHub</title>
+    <title>DevHive: label an issue, get a reviewed pull request</title>
+    <!-- Applies a saved theme before first paint (an external file, so the CSP needs no 'unsafe-inline'). -->
+    <script src="/theme.js"></script>
   </head>
   <body>
     <div id="root"></div>

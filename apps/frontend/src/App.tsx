@@ -1,91 +1,72 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { JobSummary, JobType } from 'shared';
-import './index.css';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Check,
+  ChevronDown,
+  Clock,
+  Link2,
+  Lock,
+  LockOpen,
+  Monitor,
+  Moon,
+  Play,
+  Plus,
+  Sun,
+  TriangleAlert,
+  WifiOff,
+  X,
+} from 'lucide-react';
+import type { JobSummary } from 'shared';
 import { api, adminToken, ApiError, type GitHubUser, type Repo, type WebhookInfo } from './api';
 import { CONFIG_ERROR } from './config';
 import { useRetryingLoad } from './retry';
-import { useLiveFeed } from './useLiveFeed';
-
-type FilterType = 'all' | JobType;
-
-const AGENTS: Record<JobType, { icon: string; label: string; trigger: string }> = {
-  'auto-pr': { icon: '🤖', label: 'Auto-PR Engineer', trigger: 'Issue labelled' },
-  'code-review': { icon: '🔍', label: 'Code Reviewer', trigger: 'PR opened / pushed' },
-  'auto-document': { icon: '📄', label: 'Auto-Documenter', trigger: 'PR merged' },
-};
-
-/** Turn URLs in log messages into clickable links (text is rendered by React, so it is escaped). */
-function linkify(text: string): ReactNode[] {
-  return text.split(/(https?:\/\/[^\s]+)/g).map((part, i) =>
-    /^https?:\/\//.test(part) ? (
-      <a key={i} href={part} target="_blank" rel="noopener noreferrer" className="log-link">
-        {part}
-      </a>
-    ) : (
-      part
-    ),
-  );
-}
-
-function timeAgo(iso: string): string {
-  const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
-  if (s < 60) return `${s}s ago`;
-  if (s < 3600) return `${Math.round(s / 60)}m ago`;
-  if (s < 86_400) return `${Math.round(s / 3600)}h ago`;
-  return `${Math.round(s / 86_400)}d ago`;
-}
-
-function formatDuration(ms: number | null): string {
-  if (ms === null) return '';
-  return ms < 1000 ? `${ms}ms` : `${(ms / 1000).toFixed(1)}s`;
-}
-
-function JobRow({ job }: { job: JobSummary }) {
-  const agent = AGENTS[job.type];
-  const target = job.repo ? `${job.repo}${job.targetNumber ? `#${job.targetNumber}` : ''}` : 'private repository';
-  return (
-    <li className="job-row">
-      <span className="job-icon" title={agent.label}>{agent.icon}</span>
-      <div className="job-main">
-        <div className="job-title">
-          {agent.label}
-          {job.source === 'demo' && <span className="tag">demo</span>}
-        </div>
-        <div className="job-meta">
-          {target} · {timeAgo(job.createdAt)}
-          {job.durationMs !== null && ` · ${formatDuration(job.durationMs)}`}
-          {job.metrics.totalTokens !== null && ` · ${job.metrics.totalTokens.toLocaleString()} tokens`}
-          {job.attempts > 1 && ` · attempt ${job.attempts}`}
-        </div>
-        {job.error && <div className="job-error">{job.error}</div>}
-      </div>
-      <div className="job-side">
-        <span className={`pill pill-${job.status}`}>{job.status}</span>
-        {job.resultUrl && (
-          <a className="job-link" href={job.resultUrl} target="_blank" rel="noopener noreferrer">
-            View →
-          </a>
-        )}
-      </div>
-    </li>
-  );
-}
+import { useLiveFeed, type ConnectionState } from './useLiveFeed';
+import { useTheme, type ThemePref } from './theme';
+import { groupLogs } from './lib/logModel';
+import { buildPipeline } from './lib/pipeline';
+import { Pipeline } from './components/Pipeline';
+import { RunLog, type LogFilter } from './components/RunLog';
+import { ActivityTable } from './components/ActivityTable';
+import { Dialog } from './components/Dialog';
 
 const loadConfig = () => api.config();
+
+type DemoNotice =
+  | { kind: 'ok'; text: string }
+  | { kind: 'limit'; text: string; retryMinutes: number | null }
+  | { kind: 'err'; text: string };
+
+const CONNECTION_TEXT: Record<ConnectionState, string> = {
+  connecting: 'Connecting',
+  live: 'Live',
+  reconnecting: 'Reconnecting',
+  unconfigured: 'Offline',
+};
+
+const NEXT_THEME: Record<ThemePref, ThemePref> = { system: 'light', light: 'dark', dark: 'system' };
+const THEME_ICON = { system: Monitor, light: Sun, dark: Moon } as const;
+
+function Logo() {
+  return (
+    <svg className="logo" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+      <path d="M10 1.8 17.1 5.9v8.2L10 18.2 2.9 14.1V5.9Z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+      <path d="M6.6 10h6.8M10 6.6v6.8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}
 
 function App() {
   const [token, setToken] = useState<string | null>(() => adminToken.get());
   const isAdmin = token !== null;
-  const { logs, status, jobs, connection, connectCount, isAdminStream, pushLog } = useLiveFeed(token);
-  const logsEndRef = useRef<HTMLDivElement>(null);
+  const { logs, jobs, jobsLoaded, connection, connectCount, isAdminStream, pushLog } = useLiveFeed(token);
+  const [theme, setTheme] = useTheme();
 
   // Retried until the API answers, and refetched on every WebSocket (re)connect.
   const { data: config, slow: configSlow, error: configError } = useRetryingLoad(loadConfig, connectCount, !CONFIG_ERROR);
   const [demoBusy, setDemoBusy] = useState(false);
-  const [demoNotice, setDemoNotice] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
-  const [logFilter, setLogFilter] = useState<FilterType>('all');
+  const [demoNotice, setDemoNotice] = useState<DemoNotice | null>(null);
+  const [logFilter, setLogFilter] = useState<LogFilter>('all');
 
-  // Admin: unlock modal
+  // Admin: unlock dialog
   const [showUnlock, setShowUnlock] = useState(false);
   const [tokenInput, setTokenInput] = useState('');
   const [unlockError, setUnlockError] = useState<string | null>(null);
@@ -98,8 +79,9 @@ function App() {
   const [repoDropdownOpen, setRepoDropdownOpen] = useState(false);
   const [webhooks, setWebhooks] = useState<{ hooks: WebhookInfo[]; connected: boolean } | null>(null);
   const [webhookLoading, setWebhookLoading] = useState(false);
+  const repoPickerRef = useRef<HTMLDivElement>(null);
 
-  // Admin: new issue modal
+  // Admin: new issue dialog
   const [showNewIssue, setShowNewIssue] = useState(false);
   const [issueTitle, setIssueTitle] = useState('');
   const [issueBody, setIssueBody] = useState('');
@@ -109,10 +91,6 @@ function App() {
   const [issueSuccess, setIssueSuccess] = useState<{ number: number; url: string } | null>(null);
 
   const triggerLabel = config?.triggerLabel ?? 'devhive';
-
-  useEffect(() => {
-    logsEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  }, [logs]);
 
   // Load admin data once unlocked. State is only set after requests resolve.
   useEffect(() => {
@@ -128,6 +106,23 @@ function App() {
     };
   }, [token]);
 
+  // Close the repository picker on outside click or Escape.
+  useEffect(() => {
+    if (!repoDropdownOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (!repoPickerRef.current?.contains(e.target as Node)) setRepoDropdownOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setRepoDropdownOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [repoDropdownOpen]);
+
   // ── Actions ────────────────────────────────────
 
   const runDemo = async () => {
@@ -135,11 +130,14 @@ function App() {
     setDemoNotice(null);
     try {
       const res = await api.runDemo();
-      setDemoNotice({ kind: 'ok', text: `Demo started on ${res.repo}. Watch the live log: a PR will appear, then get reviewed.` });
+      setDemoNotice({ kind: 'ok', text: `Started on ${res.repo}. Follow it in the pipeline and the run log.` });
     } catch (err) {
       const e = err as ApiError;
-      const wait = e.retryAfterSeconds ? ` Try again in ~${Math.ceil(e.retryAfterSeconds / 60)} min.` : '';
-      setDemoNotice({ kind: 'err', text: `${e.message}${wait}` });
+      if (e.status === 429) {
+        setDemoNotice({ kind: 'limit', text: e.message, retryMinutes: e.retryAfterSeconds ? Math.ceil(e.retryAfterSeconds / 60) : null });
+      } else {
+        setDemoNotice({ kind: 'err', text: e.message });
+      }
     } finally {
       setDemoBusy(false);
     }
@@ -179,7 +177,7 @@ function App() {
       setWebhooks({ hooks: res.hooks, connected: res.connected });
     } catch (err) {
       setWebhooks(null);
-      pushLog(`❌ Could not load webhooks: ${(err as Error).message}`, { system: true });
+      pushLog(`Could not load webhooks: ${(err as Error).message}`, { system: true });
     } finally {
       setWebhookLoading(false);
     }
@@ -190,10 +188,10 @@ function App() {
     setWebhookLoading(true);
     try {
       const res = await api.registerWebhook(selectedRepo.owner, selectedRepo.name);
-      pushLog(`✅ Webhook ${res.alreadyExists ? 'already existed' : 'registered'} on ${selectedRepo.full_name}`, { system: true });
+      pushLog(`Webhook ${res.alreadyExists ? 'already existed' : 'registered'} on ${selectedRepo.full_name}`, { system: true });
       await selectRepo(selectedRepo);
     } catch (err) {
-      pushLog(`❌ Failed to register webhook: ${(err as Error).message}`, { system: true });
+      pushLog(`Failed to register webhook: ${(err as Error).message}`, { system: true });
       setWebhookLoading(false);
     }
   };
@@ -226,7 +224,7 @@ function App() {
         labels: issueLabels.length > 0 ? issueLabels : undefined,
       });
       setIssueSuccess(res.issue);
-      pushLog(`✅ Issue #${res.issue.number} created on ${selectedRepo.full_name}: ${res.issue.url}`, { system: true });
+      pushLog(`Issue #${res.issue.number} created on ${selectedRepo.full_name}: ${res.issue.url}`, { system: true });
       setTimeout(() => {
         setIssueTitle('');
         setIssueBody('');
@@ -235,7 +233,7 @@ function App() {
         setShowNewIssue(false);
       }, 2500);
     } catch (err) {
-      pushLog(`❌ Failed to create issue: ${(err as Error).message}`, { system: true });
+      pushLog(`Failed to create issue: ${(err as Error).message}`, { system: true });
     } finally {
       setIssueSubmitting(false);
     }
@@ -243,348 +241,413 @@ function App() {
 
   // ── Derived ───────────────────────────────────
 
+  const { groups, system } = useMemo(() => groupLogs(logs), [logs]);
+  const jobsById = useMemo(() => new Map<string, JobSummary>(jobs.map((j) => [j.id, j])), [jobs]);
+  const pipeline = useMemo(() => buildPipeline(jobs, triggerLabel), [jobs, triggerLabel]);
   const filteredRepos = repos.filter((r) => r.full_name.toLowerCase().includes(repoSearch.toLowerCase()));
-  const filteredLogs = logFilter === 'all' ? logs : logs.filter((l) => l.agentType === logFilter || l.system);
-  const statusColor =
-    status === 'ERROR' ? 'var(--status-error)'
-    : status === 'WORKING' ? 'var(--status-working)'
-    : status === 'SUCCESS' ? 'var(--status-success)'
-    : 'var(--status-idle)';
   const demo = config?.demo;
+  const ThemeIcon = THEME_ICON[theme];
+  const adminNotes = system.filter((l) => !l.message.startsWith('Connected to') && !l.message.startsWith('Admin stream'));
+  const lastAdminNote = adminNotes[adminNotes.length - 1];
+  const pipelineCaption = !jobsLoaded
+    ? 'Loading the latest run…'
+    : jobs.length === 0
+      ? 'Nothing has run yet.'
+      : pipeline.hidden
+        ? 'Latest run, on a private repository'
+        : `Latest run${pipeline.isDemo ? ' · demo' : ''} · ${pipeline.repo}`;
 
   // ── Render ────────────────────────────────────
 
   return (
-    <div className="app-container">
-      <header className="app-header">
-        <div className="header-content">
-          <div className="header-left">
-            <div className="logo-icon">⚡</div>
-            <div>
-              <h1 className="app-title">DevHive</h1>
-              <p className="app-subtitle">Autonomous SDLC agents for GitHub</p>
-            </div>
-          </div>
-          <div className="header-right">
-            <span className={`conn conn-${connection}`} title="Live event stream">
-              <span className="conn-dot" />
-              {connection === 'live' ? 'Live' : connection === 'unconfigured' ? 'Offline' : 'Connecting…'}
+    <div className="app">
+      <a className="skip-link" href="#main">
+        Skip to content
+      </a>
+      <header className="topbar">
+        <div className="topbar-inner">
+          <a className="brand" href="/" aria-label="DevHive home">
+            <Logo />
+            <span>DevHive</span>
+          </a>
+          <div className="topbar-right">
+            <span className={`conn conn-${connection}`} role="status" aria-label={`Live event stream: ${CONNECTION_TEXT[connection]}`}>
+              <span className="conn-dot" aria-hidden="true" />
+              {CONNECTION_TEXT[connection]}
             </span>
-            {isAdmin && user && (
-              <div className="user-badge">
-                <img src={user.avatar_url} alt="" className="avatar" />
-                <span>{user.login}</span>
-              </div>
-            )}
-            {isAdmin ? (
-              <button className="btn btn-ghost" onClick={lock} id="lock-btn" title="Leave admin mode">
-                🔓 Admin{isAdminStream ? '' : '…'}
-              </button>
-            ) : (
-              <button className="btn btn-ghost" onClick={() => setShowUnlock(true)} id="unlock-btn" title="Admin sign-in">
-                🔒
-              </button>
-            )}
-          </div>
-        </div>
-      </header>
-
-      <main className="main-content">
-        {CONFIG_ERROR && <div className="banner banner-err">⚠️ {CONFIG_ERROR} The dashboard cannot reach the API.</div>}
-
-        {/* Pitch + demo */}
-        <section className="hero">
-          <div className="hero-text">
-            <h2 className="hero-title">Three AI agents that work your GitHub repo while you sleep.</h2>
-            <p className="hero-sub">
-              Label an issue <code>{triggerLabel}</code> and DevHive opens a pull request. Every PR gets an AI code review,
-              and every merge gets a changelog entry. Webhooks are verified and queued durably in Postgres, and progress
-              streams here in real time.
-            </p>
-            <div className="agent-chips">
-              {(Object.keys(AGENTS) as JobType[]).map((t) => (
-                <span key={t} className="agent-chip">
-                  {AGENTS[t].icon} {AGENTS[t].label}
-                  <small>{AGENTS[t].trigger}</small>
-                </span>
-              ))}
-            </div>
-          </div>
-          <div className="hero-demo">
-            {demo?.enabled ? (
-              <>
-                <button className="btn btn-primary btn-lg" onClick={runDemo} disabled={demoBusy} id="run-demo-btn">
-                  {demoBusy ? <><span className="spinner" /> Starting…</> : '▶ Run live demo'}
-                </button>
-                <p className="hero-note">
-                  Opens a real PR on{' '}
-                  <a href={`https://github.com/${demo.repo}/pulls`} target="_blank" rel="noopener noreferrer">
-                    {demo.repo}
-                  </a>
-                  , which then gets an AI review. Limited to {demo.perIpPerHour} runs/hour per visitor.
-                </p>
-              </>
-            ) : (
-              <p className="hero-note">
-                {config
-                  ? 'The live demo is not enabled on this deployment.'
-                  : configError
-                    ? `Could not load the demo settings: ${configError}`
-                    : configSlow
-                      ? 'The API is waking up, retrying…'
-                      : CONFIG_ERROR
-                        ? 'The demo is unavailable on this build.'
-                        : 'Loading…'}
-              </p>
-            )}
-            {demoNotice && <div className={`notice notice-${demoNotice.kind}`}>{demoNotice.text}</div>}
-          </div>
-        </section>
-
-        {/* Admin toolbar */}
-        {isAdmin && (
-          <div className="controls-bar">
-            <div className="repo-selector-wrapper">
-              <div className="repo-selector" onClick={() => setRepoDropdownOpen(!repoDropdownOpen)} id="repo-selector">
-                <span className="repo-icon">📦</span>
-                <span className="repo-selected-name">{selectedRepo ? selectedRepo.full_name : 'Select a repository…'}</span>
-                <span className="dropdown-arrow">{repoDropdownOpen ? '▲' : '▼'}</span>
-              </div>
-              {repoDropdownOpen && (
-                <div className="repo-dropdown">
-                  <input
-                    type="text"
-                    className="repo-search"
-                    placeholder="Search repositories…"
-                    value={repoSearch}
-                    onChange={(e) => setRepoSearch(e.target.value)}
-                    autoFocus
-                  />
-                  <div className="repo-list">
-                    {filteredRepos.length === 0 ? (
-                      <div className="repo-list-msg">No repositories (the token is scoped to the demo repos)</div>
-                    ) : (
-                      filteredRepos.map((r) => (
-                        <div
-                          key={r.full_name}
-                          className={`repo-item ${selectedRepo?.full_name === r.full_name ? 'active' : ''}`}
-                          onClick={() => void selectRepo(r)}
-                        >
-                          <span className="repo-item-icon">{r.private ? '🔒' : '📂'}</span>
-                          <span className="repo-item-name">{r.full_name}</span>
-                          <span className="repo-item-branch">{r.default_branch}</span>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-            <div className="controls-actions">
-              {selectedRepo && (
-                <div className="webhook-status">
-                  {webhookLoading ? (
-                    <span className="webhook-badge loading">Checking…</span>
-                  ) : webhooks?.connected ? (
-                    <span className="webhook-badge connected">🔗 Webhook connected</span>
-                  ) : (
-                    <button className="btn btn-sm btn-accent" onClick={connectWebhook} id="register-webhook-btn">
-                      ⚡ Connect webhook
-                    </button>
-                  )}
-                </div>
-              )}
-              <button className="btn btn-primary" onClick={openNewIssue} disabled={!selectedRepo} id="new-issue-btn">
-                ➕ New issue
-              </button>
-            </div>
-          </div>
-        )}
-
-        <div className="dash-grid">
-          {/* Activity */}
-          <section className="panel">
-            <div className="panel-head">
-              <h3>Recent activity</h3>
-            </div>
-            {jobs.length === 0 ? (
-              <p className="empty">No jobs yet. Run the demo to start one.</p>
-            ) : (
-              <ul className="job-list">
-                {jobs.map((j) => (
-                  <JobRow key={j.id} job={j} />
-                ))}
-              </ul>
-            )}
-          </section>
-
-          {/* Live log */}
-          <section className="panel panel-log">
-            <div className="status-bar">
-              <div className="status-indicator">
-                <span className="status-dot" style={{ backgroundColor: statusColor }} />
-                <span className="status-text">
-                  Agent: <strong>{status}</strong>
-                </span>
-              </div>
-              <div className="log-filters">
-                {(['all', 'auto-pr', 'code-review', 'auto-document'] as FilterType[]).map((f) => (
-                  <button key={f} className={`filter-btn ${logFilter === f ? 'active' : ''}`} onClick={() => setLogFilter(f)}>
-                    {f === 'all' ? 'All' : `${AGENTS[f].icon} ${f === 'auto-pr' ? 'Auto-PR' : f === 'code-review' ? 'Review' : 'Docs'}`}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="log-panel" id="log-panel" aria-live="polite">
-              {filteredLogs.length === 0 && <div className="log-entry log-empty">Waiting for events…</div>}
-              {filteredLogs.map((log) => (
-                <div key={log.id} className={`log-entry ${log.agentType ? `agent-${log.agentType}` : ''}`}>
-                  <span className="log-time">[{log.time}]</span> <span className="log-msg">{linkify(log.message)}</span>
-                </div>
-              ))}
-              <div ref={logsEndRef} />
-            </div>
-          </section>
-        </div>
-      </main>
-
-      <footer className="app-footer">
-        Webhooks verified with HMAC-SHA256 · jobs queued in Postgres (pg-boss) · Gemini · Express + React
-      </footer>
-
-      {/* Admin unlock */}
-      {showUnlock && (
-        <div className="modal-overlay" onClick={() => setShowUnlock(false)}>
-          <div className="modal-content modal-sm" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h2 className="modal-title">Admin sign-in</h2>
-              <button className="modal-close" onClick={() => setShowUnlock(false)}>✕</button>
-            </div>
-            <form
-              className="modal-body"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void unlock();
-              }}
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => setTheme(NEXT_THEME[theme])}
+              aria-label={`Theme: ${theme}. Switch to ${NEXT_THEME[theme]}.`}
+              title={`Theme: ${theme}`}
             >
-              <p className="form-hint">
-                Admin mode can create issues and connect webhooks. The token is kept only for this browser tab.
-              </p>
-              <div className="form-group">
-                <label className="form-label" htmlFor="admin-token">Admin token</label>
-                <input
-                  id="admin-token"
-                  type="password"
-                  className="form-input"
-                  autoComplete="off"
-                  value={tokenInput}
-                  onChange={(e) => setTokenInput(e.target.value)}
-                  autoFocus
-                />
-              </div>
-              {unlockError && <div className="notice notice-err">{unlockError}</div>}
-              <div className="form-actions">
-                <button type="button" className="btn-cancel" onClick={() => setShowUnlock(false)}>Cancel</button>
-                <button type="submit" className="btn-submit" disabled={!tokenInput.trim()}>Unlock</button>
-              </div>
-            </form>
+              <ThemeIcon size={16} aria-hidden="true" />
+            </button>
+            {isAdmin ? (
+              <button type="button" className="btn btn-quiet" onClick={lock} id="lock-btn" title="Leave admin mode">
+                <LockOpen size={15} aria-hidden="true" />
+                Admin{isAdminStream ? '' : '…'}
+              </button>
+            ) : (
+              <button type="button" className="icon-btn" onClick={() => setShowUnlock(true)} id="unlock-btn" aria-label="Admin sign-in" title="Admin sign-in">
+                <Lock size={16} aria-hidden="true" />
+              </button>
+            )}
           </div>
         </div>
-      )}
 
-      {/* New issue (admin) */}
-      {showNewIssue && (
-        <div className="modal-overlay" onClick={() => setShowNewIssue(false)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h2 className="modal-title">✏️ New issue</h2>
-              <button className="modal-close" onClick={() => setShowNewIssue(false)} id="modal-close-btn">✕</button>
-            </div>
-            <div className="modal-body">
-              <div className="form-group">
-                <label className="form-label">Repository</label>
-                <div className="form-static">📦 {selectedRepo?.full_name}</div>
-              </div>
-              <div className="form-group">
-                <label className="form-label" htmlFor="issue-title">Title</label>
-                <input
-                  type="text"
-                  className="form-input"
-                  id="issue-title"
-                  placeholder="e.g., Add a helper utility function"
-                  value={issueTitle}
-                  onChange={(e) => setIssueTitle(e.target.value)}
-                  autoFocus
-                />
-              </div>
-              <div className="form-group">
-                <label className="form-label" htmlFor="issue-body">Description</label>
-                <textarea
-                  className="form-textarea"
-                  id="issue-body"
-                  placeholder="Describe the feature, bug, or task in detail…"
-                  value={issueBody}
-                  onChange={(e) => setIssueBody(e.target.value)}
-                />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Labels</label>
-                <p className="form-hint">
-                  Keep <code>{triggerLabel}</code> to have the Auto-PR agent pick this issue up.
-                </p>
-                <div className="label-presets">
-                  {[triggerLabel, 'bug', 'enhancement', 'documentation', 'good first issue'].map((preset) => (
-                    <button
-                      key={preset}
-                      className={`label-preset ${issueLabels.includes(preset) ? 'active' : ''}`}
-                      onClick={() => toggleLabel(preset)}
-                    >
-                      {preset}
-                    </button>
-                  ))}
-                </div>
-                <div className="label-input-wrapper">
-                  <input
-                    type="text"
-                    className="form-input"
-                    placeholder="Custom label…"
-                    value={labelInput}
-                    onChange={(e) => setLabelInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        addLabel();
-                      }
-                    }}
-                  />
-                  <button className="btn-add-label" onClick={addLabel}>+ Add</button>
-                </div>
-                {issueLabels.length > 0 && (
-                  <div className="label-tags">
-                    {issueLabels.map((label) => (
-                      <span key={label} className="label-tag">
-                        {label}
-                        <button className="label-tag-remove" onClick={() => toggleLabel(label)}>✕</button>
-                      </span>
-                    ))}
+        {/* Admin tools: only after unlocking, in their own strip, so the public layout never changes. */}
+        {isAdmin && (
+          <div className="adminbar">
+            <div className="adminbar-inner">
+              {user && (
+                <span className="admin-user">
+                  <img src={user.avatar_url} alt="" width="20" height="20" />
+                  {user.login}
+                </span>
+              )}
+              <div className="repo-picker" ref={repoPickerRef}>
+                <button
+                  type="button"
+                  className="btn btn-quiet"
+                  id="repo-selector"
+                  aria-haspopup="listbox"
+                  aria-expanded={repoDropdownOpen}
+                  onClick={() => setRepoDropdownOpen(!repoDropdownOpen)}
+                >
+                  {selectedRepo ? selectedRepo.full_name : 'Select a repository'}
+                  <ChevronDown size={14} aria-hidden="true" />
+                </button>
+                {repoDropdownOpen && (
+                  <div className="popover">
+                    <input
+                      type="text"
+                      className="input"
+                      placeholder="Search repositories"
+                      aria-label="Search repositories"
+                      value={repoSearch}
+                      onChange={(e) => setRepoSearch(e.target.value)}
+                      autoFocus
+                    />
+                    <ul className="repo-list" role="listbox" aria-label="Repositories">
+                      {filteredRepos.length === 0 ? (
+                        <li className="muted small repo-empty">No repositories (the token is scoped to the demo repos)</li>
+                      ) : (
+                        filteredRepos.map((r) => (
+                          <li key={r.full_name} role="option" aria-selected={selectedRepo?.full_name === r.full_name}>
+                            <button type="button" onClick={() => void selectRepo(r)}>
+                              <span>{r.full_name}</span>
+                              <span className="muted small">
+                                {r.private ? 'private · ' : ''}
+                                {r.default_branch}
+                              </span>
+                            </button>
+                          </li>
+                        ))
+                      )}
+                    </ul>
                   </div>
                 )}
               </div>
-              {issueSuccess && (
-                <div className="form-success">
-                  ✅ Issue #{issueSuccess.number} created!{' '}
-                  <a href={issueSuccess.url} target="_blank" rel="noopener noreferrer">View on GitHub →</a>
-                </div>
-              )}
-              <div className="form-actions">
-                <button className="btn-cancel" onClick={() => setShowNewIssue(false)}>Cancel</button>
-                <button className="btn-submit" onClick={createIssue} disabled={issueSubmitting || !issueTitle.trim()} id="submit-issue-btn">
-                  {issueSubmitting ? <><span className="spinner" /> Creating…</> : '🚀 Create issue'}
-                </button>
-              </div>
+              {selectedRepo &&
+                (webhookLoading ? (
+                  <span className="muted small">Checking webhook…</span>
+                ) : webhooks?.connected ? (
+                  <span className="admin-ok">
+                    <Check size={14} aria-hidden="true" /> Webhook connected
+                  </span>
+                ) : (
+                  <button type="button" className="btn btn-quiet" onClick={connectWebhook} id="register-webhook-btn">
+                    <Link2 size={14} aria-hidden="true" />
+                    Connect webhook
+                  </button>
+                ))}
+              <button type="button" className="btn btn-quiet" onClick={openNewIssue} disabled={!selectedRepo} id="new-issue-btn">
+                <Plus size={14} aria-hidden="true" />
+                New issue
+              </button>
+              {lastAdminNote && <span className="admin-note muted small">{lastAdminNote.message}</span>}
             </div>
           </div>
-        </div>
+        )}
+      </header>
+
+      <main id="main" className="main">
+        {CONFIG_ERROR && (
+          <p className="banner banner-bad" role="alert">
+            <TriangleAlert size={15} aria-hidden="true" />
+            {CONFIG_ERROR} The dashboard cannot reach the API.
+          </p>
+        )}
+
+        <section className="intro">
+          <h1>Label an issue. Get a reviewed pull request.</h1>
+          <p className="lede">
+            DevHive is three GitHub agents. Label an issue <code>{triggerLabel}</code> and one writes the change and opens a pull
+            request, another reviews every pull request, and a third documents each merge. Everything below is live.
+          </p>
+        </section>
+
+        {connection === 'reconnecting' && (
+          <p className="banner" role="status">
+            <WifiOff size={15} aria-hidden="true" />
+            Live updates are paused while the connection comes back. Jobs keep running on the server.
+          </p>
+        )}
+
+        <section className="live" aria-labelledby="pipeline-title">
+          <div className="live-main">
+            <div className="section-head">
+              <h2 id="pipeline-title">Pipeline</h2>
+              <p className="muted small">{pipelineCaption}</p>
+            </div>
+            <Pipeline view={pipeline} loading={!jobsLoaded} />
+          </div>
+
+          <aside className="demo" aria-label="Live demo">
+            {demo?.enabled ? (
+              <>
+                <button type="button" className="btn btn-primary" onClick={runDemo} disabled={demoBusy} id="run-demo-btn" aria-busy={demoBusy}>
+                  <Play size={15} aria-hidden="true" />
+                  {demoBusy ? 'Starting…' : 'Run live demo'}
+                </button>
+                <p className="demo-note">
+                  Opens a real pull request on{' '}
+                  <a href={`https://github.com/${demo.repo}/pulls`} target="_blank" rel="noopener noreferrer">
+                    {demo.repo}
+                  </a>
+                  , then reviews it. {demo.perIpPerHour} runs an hour per visitor.
+                </p>
+              </>
+            ) : (
+              <>
+                <button type="button" className="btn btn-primary" disabled>
+                  <Play size={15} aria-hidden="true" />
+                  Run live demo
+                </button>
+                <p className="demo-note" aria-live="polite">
+                  {config
+                    ? 'The live demo is switched off on this deployment.'
+                    : configError
+                      ? `Could not load the demo settings: ${configError}`
+                      : configSlow
+                        ? 'The API is waking up, retrying…'
+                        : CONFIG_ERROR
+                          ? 'The demo is unavailable on this build.'
+                          : 'Loading demo settings…'}
+                </p>
+              </>
+            )}
+            {demoNotice && (
+              <div className={`notice notice-${demoNotice.kind}`} role={demoNotice.kind === 'ok' ? 'status' : 'alert'}>
+                {demoNotice.kind === 'ok' ? (
+                  <Check size={15} aria-hidden="true" />
+                ) : demoNotice.kind === 'limit' ? (
+                  <Clock size={15} aria-hidden="true" />
+                ) : (
+                  <TriangleAlert size={15} aria-hidden="true" />
+                )}
+                <p>
+                  {demoNotice.kind === 'limit' ? (
+                    <>
+                      <strong>Demo limit reached.</strong>{' '}
+                      {demoNotice.retryMinutes !== null ? `Try again in about ${demoNotice.retryMinutes} min.` : 'Try again later.'}{' '}
+                      <span className="muted">The limit keeps the demo free to run.</span>
+                    </>
+                  ) : (
+                    demoNotice.text
+                  )}
+                </p>
+                <button type="button" className="icon-btn icon-btn-sm" onClick={() => setDemoNotice(null)} aria-label="Dismiss">
+                  <X size={14} aria-hidden="true" />
+                </button>
+              </div>
+            )}
+          </aside>
+        </section>
+
+        <section className="block" aria-labelledby="log-title">
+          <div className="section-head">
+            <h2 id="log-title">Run log</h2>
+            <div className="segmented" role="group" aria-label="Show runs for">
+              {(['all', 'auto-pr', 'code-review', 'auto-document'] as LogFilter[]).map((f) => (
+                <button key={f} type="button" aria-pressed={logFilter === f} onClick={() => setLogFilter(f)}>
+                  {f === 'all' ? 'All' : f === 'auto-pr' ? 'Auto-PR' : f === 'code-review' ? 'Review' : 'Docs'}
+                </button>
+              ))}
+            </div>
+          </div>
+          <RunLog groups={groups} jobsById={jobsById} filter={logFilter} />
+          {system.length > 0 && (
+            <details className="raw raw-system">
+              <summary>
+                Connection log <span className="muted">({system.length})</span>
+              </summary>
+              <ol className="raw-lines">
+                {system.map((l) => (
+                  <li key={l.id}>
+                    <time>{l.time}</time>
+                    <span>{l.message}</span>
+                  </li>
+                ))}
+              </ol>
+            </details>
+          )}
+        </section>
+
+        <section className="block" aria-labelledby="activity-title">
+          <div className="section-head">
+            <h2 id="activity-title">Recent activity</h2>
+          </div>
+          <ActivityTable jobs={jobs} loaded={jobsLoaded} />
+        </section>
+      </main>
+
+      <footer className="footer">
+        <p>
+          Webhooks verified with HMAC-SHA256 · jobs queued in Postgres (pg-boss) · Gemini · Express and React
+        </p>
+      </footer>
+
+      {showUnlock && (
+        <Dialog title="Admin sign-in" onClose={() => setShowUnlock(false)}>
+          <form
+            className="form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void unlock();
+            }}
+          >
+            <p className="muted">Admin mode can create issues and connect webhooks. The token is kept only for this browser tab.</p>
+            <label className="field">
+              <span>Admin token</span>
+              <input
+                id="admin-token"
+                type="password"
+                className="input"
+                autoComplete="off"
+                value={tokenInput}
+                onChange={(e) => setTokenInput(e.target.value)}
+                autoFocus
+              />
+            </label>
+            {unlockError && (
+              <p className="field-error" role="alert">
+                {unlockError}
+              </p>
+            )}
+            <div className="form-actions">
+              <button type="button" className="btn btn-quiet" onClick={() => setShowUnlock(false)}>
+                Cancel
+              </button>
+              <button type="submit" className="btn btn-strong" disabled={!tokenInput.trim()}>
+                Unlock
+              </button>
+            </div>
+          </form>
+        </Dialog>
+      )}
+
+      {showNewIssue && (
+        <Dialog title="New issue" onClose={() => setShowNewIssue(false)} wide>
+          <div className="form">
+            <p className="muted">
+              On <strong>{selectedRepo?.full_name}</strong>
+            </p>
+            <label className="field">
+              <span>Title</span>
+              <input
+                type="text"
+                className="input"
+                id="issue-title"
+                placeholder="Add a helper utility function"
+                value={issueTitle}
+                onChange={(e) => setIssueTitle(e.target.value)}
+                autoFocus
+              />
+            </label>
+            <label className="field">
+              <span>Description</span>
+              <textarea
+                className="input textarea"
+                id="issue-body"
+                placeholder="Describe the feature, bug or task."
+                value={issueBody}
+                onChange={(e) => setIssueBody(e.target.value)}
+              />
+            </label>
+            <fieldset className="field">
+              <legend>Labels</legend>
+              <p className="muted small">
+                Keep <code>{triggerLabel}</code> to have the pull request agent pick this issue up.
+              </p>
+              <div className="chips">
+                {[triggerLabel, 'bug', 'enhancement', 'documentation', 'good first issue'].map((preset) => (
+                  <button key={preset} type="button" className="chip" aria-pressed={issueLabels.includes(preset)} onClick={() => toggleLabel(preset)}>
+                    {preset}
+                  </button>
+                ))}
+              </div>
+              <div className="inline-input">
+                <input
+                  type="text"
+                  className="input"
+                  placeholder="Custom label"
+                  aria-label="Custom label"
+                  value={labelInput}
+                  onChange={(e) => setLabelInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      addLabel();
+                    }
+                  }}
+                />
+                <button type="button" className="btn btn-quiet" onClick={addLabel}>
+                  Add
+                </button>
+              </div>
+              {issueLabels.length > 0 && (
+                <ul className="chips" aria-label="Selected labels">
+                  {issueLabels.map((label) => (
+                    <li key={label} className="chip chip-on">
+                      {label}
+                      <button type="button" onClick={() => toggleLabel(label)} aria-label={`Remove label ${label}`}>
+                        <X size={12} aria-hidden="true" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </fieldset>
+            {issueSuccess && (
+              <p className="notice notice-ok" role="status">
+                <Check size={15} aria-hidden="true" />
+                <span>
+                  Issue #{issueSuccess.number} created.{' '}
+                  <a href={issueSuccess.url} target="_blank" rel="noopener noreferrer">
+                    View on GitHub
+                  </a>
+                </span>
+              </p>
+            )}
+            <div className="form-actions">
+              <button type="button" className="btn btn-quiet" onClick={() => setShowNewIssue(false)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn-strong"
+                onClick={createIssue}
+                disabled={issueSubmitting || !issueTitle.trim()}
+                id="submit-issue-btn"
+              >
+                {issueSubmitting ? 'Creating…' : 'Create issue'}
+              </button>
+            </div>
+          </div>
+        </Dialog>
       )}
     </div>
   );

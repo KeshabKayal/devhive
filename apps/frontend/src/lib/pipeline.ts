@@ -1,0 +1,154 @@
+import type { JobSummary } from 'shared';
+import { prNumberFromUrl } from './format';
+
+export type StageKey = 'issue' | 'pr' | 'review' | 'docs';
+export type StageState = 'waiting' | 'queued' | 'running' | 'retrying' | 'done' | 'failed' | 'skipped';
+
+export interface Stage {
+  key: StageKey;
+  label: string;
+  state: StageState;
+  /** One short line under the state. */
+  detail: string;
+  href: string | null;
+  linkLabel: string | null;
+  /** For a running clock. */
+  startedAt: string | null;
+  durationMs: number | null;
+  attempts: number;
+}
+
+export interface PipelineView {
+  stages: Stage[];
+  /** connectors[i] links stages[i] → stages[i + 1]; true once the next stage has been handed work. */
+  connectors: boolean[];
+  /** The run shown, or null when nothing has happened yet. */
+  repo: string | null;
+  isDemo: boolean;
+  hidden: boolean;
+}
+
+export const RETRYING_TEXT = 'Temporary problem, retrying automatically';
+
+function stateOf(job: JobSummary): StageState {
+  switch (job.status) {
+    case 'queued':
+      // Back in the queue after a failed attempt (or a deploy): it will run again.
+      return job.error ? 'retrying' : 'queued';
+    case 'running':
+      return 'running';
+    case 'succeeded':
+      return 'done';
+    case 'failed':
+      return 'failed';
+  }
+}
+
+function fromJob(key: StageKey, label: string, job: JobSummary, done: { detail: string; linkLabel: string | null }): Stage {
+  const state = stateOf(job);
+  const detail =
+    state === 'retrying' ? RETRYING_TEXT
+    : state === 'failed' ? (job.error ?? 'Failed')
+    : state === 'queued' ? 'Queued'
+    : state === 'running' ? (job.attempts > 1 ? `Attempt ${job.attempts}` : 'Working')
+    : done.detail;
+  return {
+    key,
+    label,
+    state,
+    detail,
+    href: state === 'done' ? job.resultUrl : null,
+    linkLabel: state === 'done' && job.resultUrl ? done.linkLabel : null,
+    startedAt: job.startedAt,
+    durationMs: job.durationMs,
+    attempts: job.attempts,
+  };
+}
+
+function waiting(key: StageKey, label: string, detail: string): Stage {
+  return { key, label, state: 'waiting', detail, href: null, linkLabel: null, startedAt: null, durationMs: null, attempts: 0 };
+}
+
+const newest = (jobs: readonly JobSummary[]) =>
+  [...jobs].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+
+/**
+ * The pipeline for the most recent run: Issue → Pull request → Review → Docs.
+ * Jobs are linked through the PR: the auto-pr job's result URL names the PR,
+ * and review/docs jobs target that PR number in the same repository.
+ */
+export function buildPipeline(jobs: readonly JobSummary[], triggerLabel = 'devhive'): PipelineView {
+  const latest = newest(jobs);
+  if (!latest) {
+    return {
+      stages: [
+        waiting('issue', 'Issue', `Label an issue “${triggerLabel}”`),
+        waiting('pr', 'Pull request', 'Written by the agent'),
+        waiting('review', 'Review', 'Posted on every PR'),
+        waiting('docs', 'Docs', 'Written when a PR merges'),
+      ],
+      connectors: [false, false, false],
+      repo: null,
+      isDemo: false,
+      hidden: false,
+    };
+  }
+
+  // A job on a repository hidden from public viewers: show its status only.
+  const hidden = latest.repo === null;
+  const sameRepo = (j: JobSummary) => !hidden && j.repo === latest.repo;
+
+  let autoPr: JobSummary | undefined;
+  let prNumber: number | null = null;
+  if (latest.type === 'auto-pr') {
+    autoPr = latest;
+    prNumber = prNumberFromUrl(latest.resultUrl);
+  } else {
+    prNumber = latest.targetNumber;
+    autoPr = prNumber === null ? undefined : jobs.find((j) => j.type === 'auto-pr' && sameRepo(j) && prNumberFromUrl(j.resultUrl) === prNumber);
+  }
+  const forPr = (type: JobSummary['type']) =>
+    prNumber === null ? undefined : newest(jobs.filter((j) => j.type === type && sameRepo(j) && j.targetNumber === prNumber));
+  const review = latest.type === 'code-review' ? latest : forPr('code-review');
+  const docs = latest.type === 'auto-document' ? latest : forPr('auto-document');
+
+  const repo = latest.repo;
+  const issueNumber = autoPr && autoPr.targetNumber ? autoPr.targetNumber : null;
+
+  const issue: Stage = autoPr
+    ? {
+        ...waiting('issue', 'Issue', ''),
+        state: 'done',
+        detail: autoPr.source === 'demo' ? 'Demo task' : issueNumber ? `#${issueNumber} labelled` : 'Labelled',
+        href: repo && issueNumber ? `https://github.com/${repo}/issues/${issueNumber}` : null,
+        linkLabel: repo && issueNumber ? `#${issueNumber}` : null,
+      }
+    : { ...waiting('issue', 'Issue', 'Not used: the PR was opened by a person'), state: 'skipped' };
+
+  const pr: Stage = autoPr
+    ? fromJob('pr', 'Pull request', autoPr, { detail: prNumber ? `PR #${prNumber} opened` : 'Opened', linkLabel: prNumber ? `#${prNumber}` : 'Open' })
+    : {
+        ...waiting('pr', 'Pull request', ''),
+        state: 'done',
+        detail: prNumber ? `PR #${prNumber}` : 'Opened',
+        href: repo && prNumber ? `https://github.com/${repo}/pull/${prNumber}` : null,
+        linkLabel: repo && prNumber ? `#${prNumber}` : null,
+      };
+
+  const prOpen = pr.state === 'done';
+  const noPr = pr.state === 'failed' ? 'Not reached: no pull request' : null;
+  const reviewStage = review
+    ? fromJob('review', 'Review', review, { detail: 'Review posted', linkLabel: 'Review' })
+    : waiting('review', 'Review', noPr ?? (prOpen ? 'Starts when GitHub reports the PR' : 'Posted on every PR'));
+  const docsStage = docs
+    ? fromJob('docs', 'Docs', docs, { detail: 'Changelog posted', linkLabel: 'Comment' })
+    : waiting('docs', 'Docs', noPr ?? 'Written when the PR merges');
+
+  return {
+    stages: [issue, pr, reviewStage, docsStage],
+    connectors: [Boolean(autoPr), Boolean(review), Boolean(docs)],
+    repo,
+    isDemo: latest.source === 'demo' || autoPr?.source === 'demo',
+    hidden,
+  };
+}

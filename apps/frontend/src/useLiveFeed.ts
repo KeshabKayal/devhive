@@ -37,6 +37,8 @@ export function useLiveFeed(token: string | null) {
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [status, setStatus] = useState<AgentStatus>('IDLE');
   const [jobs, setJobs] = useState<JobSummary[]>([]);
+  /** False until the first snapshot arrives, so the UI can tell "loading" from "no jobs yet". */
+  const [jobsLoaded, setJobsLoaded] = useState(false);
   const [connection, setConnection] = useState<ConnectionState>(WS_URL ? 'connecting' : 'unconfigured');
   const [isAdminStream, setIsAdminStream] = useState(false);
   /** Bumped on every (re)connect, so snapshots that may have gone stale are refetched. */
@@ -59,7 +61,10 @@ export function useLiveFeed(token: string | null) {
   useEffect(() => {
     const controller = new AbortController();
     retryWithBackoff(() => api.jobs(MAX_JOBS), controller.signal)
-      .then((res) => setJobs(res.jobs))
+      .then((res) => {
+        setJobs(res.jobs);
+        setJobsLoaded(true);
+      })
       .catch(() => {});
     return () => controller.abort();
   }, [token, connectCount]);
@@ -130,5 +135,5 @@ export function useLiveFeed(token: string | null) {
     };
   }, [token]);
 
-  return { logs, status, jobs, connection, connectCount, isAdminStream, pushLog };
+  return { logs, status, jobs, jobsLoaded, connection, connectCount, isAdminStream, pushLog };
 }
