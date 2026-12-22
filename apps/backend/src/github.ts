@@ -215,6 +215,37 @@ export async function createPullRequest(
   return { number: data.number, url: data.html_url };
 }
 
+// ──────────────────────────────────────────────
+// Idempotency helpers
+// A job interrupted by a deploy is retried. These let a retry find what the
+// earlier attempt already wrote instead of writing it twice.
+// ──────────────────────────────────────────────
+
+/** Invisible marker appended to everything DevHive posts, tying it to one job. */
+export function jobMarker(jobId: string): string {
+  return `<!-- devhive-job:${jobId} -->`;
+}
+
+/** URL of the open PR whose head is `branch`, if any. */
+export async function findOpenPullRequest(owner: string, repo: string, branch: string): Promise<string | null> {
+  const { data } = await getOctokit().pulls.list({ owner, repo, head: `${owner}:${branch}`, state: 'open', per_page: 1 });
+  return data[0]?.html_url ?? null;
+}
+
+/** URL of a review on the PR whose body carries `marker`, if any. */
+export async function findReviewWithMarker(owner: string, repo: string, prNumber: number, marker: string): Promise<string | null> {
+  const octokit = getOctokit();
+  const reviews = await octokit.paginate(octokit.pulls.listReviews, { owner, repo, pull_number: prNumber, per_page: 100 });
+  return reviews.find((r) => r.body?.includes(marker))?.html_url ?? null;
+}
+
+/** URL of a comment on the issue/PR whose body carries `marker`, if any. */
+export async function findCommentWithMarker(owner: string, repo: string, issueNumber: number, marker: string): Promise<string | null> {
+  const octokit = getOctokit();
+  const comments = await octokit.paginate(octokit.issues.listComments, { owner, repo, issue_number: issueNumber, per_page: 100 });
+  return comments.find((c) => c.body?.includes(marker))?.html_url ?? null;
+}
+
 /**
  * Create a new GitHub issue on the specified repository.
  */

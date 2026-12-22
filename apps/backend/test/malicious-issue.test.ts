@@ -14,6 +14,10 @@ vi.mock('../src/github.js', () => ({
   createBranch: vi.fn(async () => {}),
   createOrUpdateFile: vi.fn(async () => 'https://github.com/octo/sandbox/commit/abc'),
   createPullRequest: vi.fn(async () => ({ number: 1, url: 'https://github.com/octo/sandbox/pull/1' })),
+  findOpenPullRequest: vi.fn(async () => null),
+  findReviewWithMarker: vi.fn(async () => null),
+  findCommentWithMarker: vi.fn(async () => null),
+  jobMarker: (id: string) => `<!-- devhive-job:${id} -->`,
 }));
 
 const github = await import('../src/github.js');
