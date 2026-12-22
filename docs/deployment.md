@@ -4,14 +4,16 @@ DevHive runs as four hosted pieces plus GitHub:
 
 | Piece | Host | Why |
 |---|---|---|
-| API + WebSocket + queue worker (Docker image) | **Azure App Service** (Linux, existing B1 plan `shared-linux-b1`, resource group `portfolio-rg`, East Asia) | A long-lived container holds WebSockets and the pg-boss worker. Always On keeps it warm. |
+| API + WebSocket + queue worker (Docker image) | **Azure App Service** (Linux B1 plan `shared-linux-in`, web app `devhive-api-in`, resource group `portfolio-rg`, **India South Central**) | A long-lived container holds WebSockets and the pg-boss worker. Always On keeps it warm. |
 | Container image | **GitHub Container Registry** (`ghcr.io/<owner>/devhive-api`) | Built and pushed by CI on every push to `main`. |
 | Dashboard (static React build) | **Vercel** | Static hosting on a CDN. It talks to the API over HTTPS/WSS. |
-| Postgres (jobs, deliveries, metrics) | **Supabase**, Singapore | pg-boss needs real Postgres. Jobs survive restarts and deploys. East Asia ↔ Singapore adds roughly 35 ms per query, which is fine for this workload. |
+| Postgres (jobs, deliveries, metrics) | **Supabase**, Singapore | pg-boss needs real Postgres. Jobs survive restarts and deploys. India ↔ Singapore adds a network round trip to each query (not measured; expect tens of milliseconds), which is fine for this workload. |
 
-No new paid service: the B1 plan already exists, and the other services stay on free tiers.
+> ⚠️ **Pick an Azure region where the Gemini API is available.** Gemini checks where each request comes from, and the container calls it from the region it runs in. From an unsupported location every call fails with `400 User location is not supported for the API use`, and the dashboard shows *"The AI service isn't available in this server's region."* **Azure East Asia is in Hong Kong, where the Gemini API is not available**, which is why DevHive runs in India South Central (Hyderabad) instead. Before you choose any other region, check its country against Google's [list of available regions](https://ai.google.dev/gemini-api/docs/available-regions).
 
-> **Shared plan.** `shared-linux-b1` also hosts another API. Both apps share the plan's 1 vCPU and 1.75 GB RAM. DevHive runs one job at a time and idles at about 100 MB. `NODE_OPTIONS` below caps its heap, so a bad job can't starve the other app.
+**Cost.** Vercel, Supabase and ghcr.io stay on free tiers. An App Service plan is billed for every hour it exists, whether or not apps run on it. If `shared-linux-in` doesn't exist yet, creating it (step 4) adds a B1 plan to your bill, separate from any plan in another region. Delete an old plan once nothing runs on it.
+
+> **Shared plan.** If `shared-linux-in` also hosts other apps, they share the plan's 1 vCPU and 1.75 GB RAM. DevHive runs one job at a time and idles at about 100 MB. `NODE_OPTIONS` below caps its heap, so a bad job can't starve the other apps.
 
 Order: **0 → 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8**. Each step says exactly what to copy where.
 
@@ -76,35 +78,55 @@ App Service needs an image to pull before you create the app.
 - [ ] Push to `main`, or run **Actions → CI/CD → Run workflow** on `main`. The `deploy` job finishes with the notice *"Deploy skipped: AZURE_WEBAPP_PUBLISH_PROFILE is not set"*. That's expected for now.
 - [ ] Your GitHub profile → **Packages** → `devhive-api` now exists.
 - [ ] Choose how App Service pulls it:
-  - **Option A (simplest):** Package settings → Change visibility → **Public**. The image contains no configuration or secrets (`.dockerignore` is an allowlist and the image only reads env vars at runtime), so making it public is safe.
+  - **Option A (simplest):** `devhive-api` package → **Package settings** → Danger Zone → Change visibility → **Public**. The image contains no configuration or secrets (`.dockerignore` is an allowlist and the image only reads env vars at runtime), so making it public is safe.
+
+> **The package's visibility is separate from the repository's.** A public repo doesn't make the package public: a package that CI pushes starts **private** even when the repo is public. Making the package public doesn't change the repo either. With a private package and no registry credentials, App Service's pull fails with *unauthorized* and the container never starts. Check the package page: it should say **Public** (option A), or you need option B.
   - **Option B (private package):** create a **classic** PAT with only `read:packages` (fine-grained PATs don't work with the container registry). Use it for the three `DOCKER_REGISTRY_SERVER_*` settings in step 5.
 
 ## 4. Create the Web App
 
-**Portal:** Create a resource → **Web App**:
+**Use the Azure CLI.** `az webapp create --container-image-name` creates the app in **classic container mode**, which this guide and the deploy workflow assume. Apps created in the portal use **sitecontainers** (sidecar) mode instead, which behaves differently (see *Created it in the portal?* below).
 
-| Field | Value |
-|---|---|
-| Resource group | `portfolio-rg` |
-| Name | e.g. `devhive-api` → this is `AZURE_WEBAPP_NAME` |
-| Publish | **Container** |
-| Operating system | **Linux** |
-| Region | **East Asia** (must match the plan) |
-| Linux plan | **`shared-linux-b1`** |
-| Container → Image source | **Other container registries** |
-| Access type | Public (option A) or Private (option B, with registry `https://ghcr.io` and the read-only PAT) |
-| Image and tag | `ghcr.io/<owner-lowercase>/devhive-api:latest` |
-| Startup command | *(empty; the image's CMD is used)* |
-
-**Or the Azure CLI** (option A shown; for option B add `--container-registry-user <github-user> --container-registry-password <read:packages PAT>`):
+Option A shown. For option B, add `--container-registry-user <github-user> --container-registry-password <read:packages PAT>`.
 
 ```bash
-az webapp create -g portfolio-rg -p shared-linux-b1 -n devhive-api \
+# 1. The region's CLI name (expected: indiasouthcentral; check it), and that it offers Linux B1
+az account list-locations --query "[?displayName=='India South Central'].name" -o tsv
+az appservice list-locations --sku B1 --linux-workers-enabled -o table
+
+# 2. Only if the plan doesn't exist yet. This is billed for as long as the plan exists.
+az appservice plan create -g portfolio-rg -n shared-linux-in --is-linux --sku B1 -l <region-name>
+
+# 3. The web app, in classic container mode
+az webapp create -g portfolio-rg -p shared-linux-in -n devhive-api-in \
   --container-image-name ghcr.io/<owner-lowercase>/devhive-api:latest \
   --container-registry-url https://ghcr.io
+
+# 4. Check the mode: expect "DOCKER|ghcr.io/...", not "sitecontainers"
+az webapp config show -g portfolio-rg -n devhive-api-in --query linuxFxVersion -o tsv
 ```
 
-- [ ] Copy the app's host name from **Overview → Default domain**. New apps get a **unique** default host name such as `devhive-api-a1b2c3d4e5f6g7h8.eastasia-01.azurewebsites.net`, **not** `devhive-api.azurewebsites.net`. That host name is `<api-host>` everywhere in this guide. Don't build it from the app's name.
+The web app must be in the same region as its plan. `devhive-api-in` is `AZURE_WEBAPP_NAME` (step 7).
+
+#### Created it in the portal?
+
+The portal's Web App wizard (Publish **Container**, OS **Linux**, Region **India South Central**, plan **`shared-linux-in`**, image `ghcr.io/<owner-lowercase>/devhive-api:latest`) creates a **sitecontainers** app: `linuxFxVersion` is `sitecontainers`. Two things differ:
+
+- **`WEBSITES_PORT` is ignored.** Set the port on the container itself: **Deployment Center → Containers → `main` → Port `8080`** → Save. Without it, App Service probes the wrong port and reports that the container didn't start.
+- **The deploy workflow assumes classic mode.** It updates the image with a publish profile, and `azure/webapps-deploy` documents publish profiles as unsupported for multi-container apps.
+
+So convert the app to classic mode. DevHive has no sidecars, so nothing is lost:
+
+```bash
+az webapp sitecontainers convert --mode docker -g portfolio-rg -n devhive-api-in
+az webapp config show -g portfolio-rg -n devhive-api-in --query linuxFxVersion -o tsv   # now DOCKER|...
+```
+
+If you keep it in sitecontainers mode, set the port as above and change the image in Deployment Center by hand; CI deploys aren't supported in that mode.
+
+#### Host name
+
+- [ ] Copy the app's host name from **Overview → Default domain**. New apps get a **unique** default host name of the form `devhive-api-in-<random>.<region>-01.azurewebsites.net`, **not** `devhive-api-in.azurewebsites.net`. That host name is `<api-host>` everywhere in this guide. Don't build it from the app's name.
 
 ## 5. App settings
 
@@ -125,7 +147,7 @@ az webapp create -g portfolio-rg -p shared-linux-b1 -n devhive-api \
 | Name | Value | Why |
 |---|---|---|
 | `NODE_ENV` | `production` | Strict validation. Also baked into the image. |
-| `WEBSITES_PORT` | `8080` | The container listens on 8080. Without this, Azure may probe port 80 and mark the container as failed to start. |
+| `WEBSITES_PORT` | `8080` | The container listens on 8080. Without this, Azure may probe port 80 and mark the container as failed to start. **Classic mode only:** a sitecontainers app ignores it, and the port goes on the container instead (step 4). |
 | `FRONTEND_URL` | `https://<your-app>.vercel.app` | CORS and the WebSocket origin check. No trailing slash. Comma-separate several origins. Fill in after step 7, then **Apply**. |
 | `DEMO_REPO` | `<you>/devhive-sandbox` | Repo the public "Run demo" button opens PRs on. Empty disables the demo. |
 | `DEMO_REPO_BRANCH` | `main` | |
@@ -153,7 +175,7 @@ These three are used only for pulling the image; Azure doesn't pass them to the 
 
 > Type secrets into the portal rather than the CLI, so they don't end up in shell history. Non-secret settings can go in one command:
 > ```bash
-> az webapp config appsettings set -g portfolio-rg -n devhive-api --settings \
+> az webapp config appsettings set -g portfolio-rg -n devhive-api-in --settings \
 >   NODE_ENV=production WEBSITES_PORT=8080 DEMO_REPO_BRANCH=main DATABASE_SSL=require \
 >   SHUTDOWN_GRACE_MS=60000 WEBSITES_CONTAINER_STOP_TIME_LIMIT=90 TRUST_PROXY=1 LOG_LEVEL=info \
 >   NODE_OPTIONS=--max-old-space-size=384 WEBSITES_ENABLE_APP_SERVICE_STORAGE=false WEBSITE_WEBDEPLOY_USE_SCM=true
@@ -181,12 +203,12 @@ These three are used only for pulling the image; Azure doesn't pass them to the 
 The same settings with the CLI:
 
 ```bash
-az webapp update -g portfolio-rg -n devhive-api --https-only true
-az webapp config set -g portfolio-rg -n devhive-api \
+az webapp update -g portfolio-rg -n devhive-api-in --https-only true
+az webapp config set -g portfolio-rg -n devhive-api-in \
   --web-sockets-enabled true --always-on true --http20-enabled false \
   --min-tls-version 1.2 --ftps-state Disabled \
   --generic-configurations '{"healthCheckPath": "/api/health"}'
-az webapp log config -g portfolio-rg -n devhive-api --docker-container-logging filesystem
+az webapp log config -g portfolio-rg -n devhive-api-in --docker-container-logging filesystem
 ```
 
 - [ ] Restart the app. In **Log stream**, check for:
@@ -201,7 +223,7 @@ az webapp log config -g portfolio-rg -n devhive-api --docker-container-logging f
 - [ ] Web App → **Overview → Download publish profile**. Treat the file as a password and delete it after this step.
 - [ ] Repo → Settings → Secrets and variables → Actions:
   - **Secrets** → New: `AZURE_WEBAPP_PUBLISH_PROFILE` = the entire XML content of that file
-  - **Variables** → New: `AZURE_WEBAPP_NAME` = `devhive-api` (the Web App's **name**, not its host name)
+  - **Variables** → New: `AZURE_WEBAPP_NAME` = `devhive-api-in` (the Web App's **name**, not its host name)
   - **Variables** → New, *optional*: `AZURE_WEBAPP_HOSTNAME` = `<api-host>`, or your custom domain. Without it, the workflow reads the host name from the publish profile's `destinationAppUrl`, which already holds the unique default domain. Set it if you add a custom domain, or if the deploy job fails with *"App host name unknown"*.
 - [ ] Actions → CI/CD → Run workflow (on `main`). The `deploy` job works out the app URL (it logs `App URL: https://<api-host> (from the …)`), deploys `ghcr.io/<owner>/devhive-api:<commit sha>`, then waits until `https://<api-host>/api/health` answers. Check that the logged URL matches **Overview → Default domain**.
 
@@ -244,7 +266,7 @@ Either way works; both use the same URL and secret.
 ## Smoke test
 
 - [ ] The dashboard shows **● Live** (WebSockets are working through App Service).
-- [ ] **Run live demo**: a job appears under Recent activity, the log streams, and a PR opens in the sandbox repo.
+- [ ] **Run live demo**: a job appears under Recent activity, the log streams, and a PR opens in the sandbox repo. If it fails with *"The AI service isn't available in this server's region"*, the app is in a region where the Gemini API isn't available (see the warning at the top).
 - [ ] That PR gets a **code review**. Merge it, and an **auto-documentation** comment appears.
 - [ ] Open an issue and add the `devhive` label: a PR opens. Without the label nothing happens (the delivery is logged as `ignored`).
 - [ ] Webhook **Recent Deliveries**: new events return **202**, and **Redeliver** returns **200** `{"status":"duplicate"}`.
@@ -255,7 +277,7 @@ Either way works; both use the same URL and secret.
 
 ## Operations
 
-- **Logs:** Web App → Log stream, or `az webapp log tail -g portfolio-rg -n devhive-api`.
+- **Logs:** Web App → Log stream, or `az webapp log tail -g portfolio-rg -n devhive-api-in`.
 - **Roll back:** Deployment Center → set the image tag to an earlier commit SHA, or re-run an older CI/CD run's `deploy` job.
 - **Changing app settings restarts the container.** Running jobs drain or requeue just as they do during a deploy.
 - **Supabase free tier** pauses after a week without activity. **Gemini free tier** has per-minute limits: the client backs off on 429, and the queue runs one job at a time.
