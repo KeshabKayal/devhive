@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { JobSummary, JobType } from 'shared';
 import './index.css';
-import { api, adminToken, ApiError, type GitHubUser, type PublicConfig, type Repo, type WebhookInfo } from './api';
+import { api, adminToken, ApiError, type GitHubUser, type Repo, type WebhookInfo } from './api';
 import { CONFIG_ERROR } from './config';
+import { useRetryingLoad } from './retry';
 import { useLiveFeed } from './useLiveFeed';
 
 type FilterType = 'all' | JobType;
@@ -70,13 +71,16 @@ function JobRow({ job }: { job: JobSummary }) {
   );
 }
 
+const loadConfig = () => api.config();
+
 function App() {
   const [token, setToken] = useState<string | null>(() => adminToken.get());
   const isAdmin = token !== null;
-  const { logs, status, jobs, connection, isAdminStream, pushLog } = useLiveFeed(token);
+  const { logs, status, jobs, connection, connectCount, isAdminStream, pushLog } = useLiveFeed(token);
   const logsEndRef = useRef<HTMLDivElement>(null);
 
-  const [config, setConfig] = useState<PublicConfig | null>(null);
+  // Retried until the API answers, and refetched on every WebSocket (re)connect.
+  const { data: config, slow: configSlow, error: configError } = useRetryingLoad(loadConfig, connectCount, !CONFIG_ERROR);
   const [demoBusy, setDemoBusy] = useState(false);
   const [demoNotice, setDemoNotice] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [logFilter, setLogFilter] = useState<FilterType>('all');
@@ -105,10 +109,6 @@ function App() {
   const [issueSuccess, setIssueSuccess] = useState<{ number: number; url: string } | null>(null);
 
   const triggerLabel = config?.triggerLabel ?? 'devhive';
-
-  useEffect(() => {
-    api.config().then(setConfig).catch(() => setConfig(null));
-  }, []);
 
   useEffect(() => {
     logsEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -325,7 +325,17 @@ function App() {
                 </p>
               </>
             ) : (
-              <p className="hero-note">{config ? 'The live demo is not enabled on this deployment.' : 'Loading…'}</p>
+              <p className="hero-note">
+                {config
+                  ? 'The live demo is not enabled on this deployment.'
+                  : configError
+                    ? `Could not load the demo settings: ${configError}`
+                    : configSlow
+                      ? 'The API is waking up, retrying…'
+                      : CONFIG_ERROR
+                        ? 'The demo is unavailable on this build.'
+                        : 'Loading…'}
+              </p>
             )}
             {demoNotice && <div className={`notice notice-${demoNotice.kind}`}>{demoNotice.text}</div>}
           </div>

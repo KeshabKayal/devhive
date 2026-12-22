@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { AgentStatus, JobSummary, WsMessage } from 'shared';
 import { WS_URL } from './config';
 import { api } from './api';
+import { retryWithBackoff } from './retry';
 
 export interface LogEntry {
   id: number;
@@ -38,6 +39,8 @@ export function useLiveFeed(token: string | null) {
   const [jobs, setJobs] = useState<JobSummary[]>([]);
   const [connection, setConnection] = useState<ConnectionState>(WS_URL ? 'connecting' : 'unconfigured');
   const [isAdminStream, setIsAdminStream] = useState(false);
+  /** Bumped on every (re)connect, so snapshots that may have gone stale are refetched. */
+  const [connectCount, setConnectCount] = useState(0);
   const attempt = useRef(0);
 
   const pushLog = (message: string, extra: Partial<LogEntry> = {}) => {
@@ -50,19 +53,16 @@ export function useLiveFeed(token: string | null) {
     });
   };
 
-  // Recent activity: initial snapshot over HTTP, then live updates over the socket.
+  // Recent activity: a snapshot over HTTP (retried while the API is down, and
+  // refetched on every reconnect, since updates sent while disconnected are
+  // lost), then live updates over the socket.
   useEffect(() => {
-    let cancelled = false;
-    api
-      .jobs(MAX_JOBS)
-      .then((res) => {
-        if (!cancelled) setJobs(res.jobs);
-      })
+    const controller = new AbortController();
+    retryWithBackoff(() => api.jobs(MAX_JOBS), controller.signal)
+      .then((res) => setJobs(res.jobs))
       .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [token]);
+    return () => controller.abort();
+  }, [token, connectCount]);
 
   useEffect(() => {
     if (!WS_URL) return;
@@ -79,6 +79,7 @@ export function useLiveFeed(token: string | null) {
       ws.onopen = () => {
         attempt.current = 0;
         setConnection('live');
+        setConnectCount((n) => n + 1);
         if (token) ws.send(JSON.stringify({ type: 'auth', token }));
       };
 
@@ -129,5 +130,5 @@ export function useLiveFeed(token: string | null) {
     };
   }, [token]);
 
-  return { logs, status, jobs, connection, isAdminStream, pushLog };
+  return { logs, status, jobs, connection, connectCount, isAdminStream, pushLog };
 }
