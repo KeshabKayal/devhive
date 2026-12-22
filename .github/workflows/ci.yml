@@ -1,16 +1,23 @@
-name: CI
+name: CI/CD
+
+# Pull requests: lint, typecheck, test, build.
+# Pushes to main: the same checks, then build + push the API image to ghcr.io,
+# then deploy it to Azure App Service (skipped with a notice until the
+# AZURE_WEBAPP_PUBLISH_PROFILE secret exists).
 
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Supersede stale PR runs, but never cancel a main build halfway through a deploy.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   verify:
@@ -59,3 +66,117 @@ jobs:
         run: npm run build
         env:
           VITE_API_URL: https://api.example.invalid
+
+  image:
+    name: Build and push API image
+    needs: verify
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.name.outputs.image }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Image name
+        id: name
+        # ghcr.io requires a lowercase owner.
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          echo "repo=ghcr.io/${owner}/devhive-api" >> "$GITHUB_OUTPUT"
+          echo "image=ghcr.io/${owner}/devhive-api:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: |
+            ${{ steps.name.outputs.image }}
+            ${{ steps.name.outputs.repo }}:latest
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.title=devhive-api
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke-test the image
+        # Unconfigured, the API must refuse to start, list what is missing, and exit 1,
+        # which proves node, the compiled code and env validation all work in the image.
+        run: |
+          set +e
+          out="$(docker run --rm "${{ steps.name.outputs.image }}" 2>&1)"; code=$?
+          set -e
+          echo "$out"
+          test "$code" -eq 1
+          grep -q "Invalid environment configuration" <<<"$out"
+          test "$(docker run --rm --entrypoint id "${{ steps.name.outputs.image }}" -u)" != "0"
+
+      - name: Push
+        run: |
+          docker push "${{ steps.name.outputs.image }}"
+          docker push "${{ steps.name.outputs.repo }}:latest"
+
+  deploy:
+    name: Deploy to Azure App Service
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: ${{ steps.deploy.outputs.webapp-url }}
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    env:
+      HAS_PUBLISH_PROFILE: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE != '' }}
+      AZURE_WEBAPP_NAME: ${{ vars.AZURE_WEBAPP_NAME }}
+    steps:
+      - name: Skip (publish profile not configured)
+        if: env.HAS_PUBLISH_PROFILE != 'true'
+        run: |
+          echo "::notice title=Deploy skipped::AZURE_WEBAPP_PUBLISH_PROFILE is not set. The image ${{ needs.image.outputs.image }} was pushed; add the secret (see docs/deployment.md) to deploy automatically."
+
+      - name: Check app name
+        if: env.HAS_PUBLISH_PROFILE == 'true' && env.AZURE_WEBAPP_NAME == ''
+        run: |
+          echo "::error title=AZURE_WEBAPP_NAME missing::Set the repository variable AZURE_WEBAPP_NAME (Settings → Secrets and variables → Actions → Variables) to the App Service name."
+          exit 1
+
+      - name: Deploy image
+        id: deploy
+        if: env.HAS_PUBLISH_PROFILE == 'true'
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ env.AZURE_WEBAPP_NAME }}
+          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+          images: ${{ needs.image.outputs.image }}
+
+      - name: Wait for the new version to report healthy
+        if: env.HAS_PUBLISH_PROFILE == 'true'
+        # App Service pulls and warms the new container, then swaps it in (overlapped
+        # recycle). Poll the public health check until it answers.
+        env:
+          # The action reports the app's real URL (new apps may have a unique, region-suffixed host name).
+          WEBAPP_URL: ${{ steps.deploy.outputs.webapp-url }}
+        run: |
+          base="${WEBAPP_URL:-https://${AZURE_WEBAPP_NAME}.azurewebsites.net}"
+          url="${base%/}/api/health"
+          for _ in $(seq 1 40); do
+            if curl -fsS --max-time 10 "$url"; then echo; echo "Healthy: $url"; exit 0; fi
+            sleep 15
+          done
+          echo "::error title=Health check failed::$url did not return 200 within 10 minutes. Check Log stream in the Azure portal."
+          exit 1
