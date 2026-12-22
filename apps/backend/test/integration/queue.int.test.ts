@@ -246,6 +246,11 @@ describe.skipIf(!url)('durable job queue (Postgres + pg-boss)', () => {
     });
     await worker.start();
     await waitFor(async () => (await jobStatus(res.jobId))?.status === 'failed');
+    // Let pg-boss finish the job too, so nothing is still in flight when the next test starts.
+    await waitFor(async () => {
+      const [bossJob] = await boss.findJobs(QUEUE_NAME, { id: res.jobId } as never);
+      return (bossJob as { state?: string } | undefined)?.state === 'completed';
+    });
     await worker.stop(1_000);
     expect((await jobStatus(res.jobId))?.error).toBe(GEMINI_PUBLIC_MESSAGES['unsupported-location']);
   });
@@ -265,9 +270,15 @@ describe.skipIf(!url)('durable job queue (Postgres + pg-boss)', () => {
 
     expect(await worker.stop(200)).toBe('requeued');
     expect(await jobStatus(res.jobId)).toMatchObject({ status: 'queued', error: 'interrupted by deploy; requeued' });
-    // pg-boss has it scheduled for retry rather than completed.
-    const [bossJob] = await boss.findJobs(QUEUE_NAME, { id: res.jobId } as never);
-    expect(['retry', 'created']).toContain((bossJob as { state?: string } | undefined)?.state);
+    // pg-boss schedules it for retry rather than completing it. It records that just after the
+    // handler settles, so wait for it instead of reading the state once.
+    let state: string | undefined;
+    await waitFor(async () => {
+      const [bossJob] = await boss.findJobs(QUEUE_NAME, { id: res.jobId } as never);
+      state = (bossJob as { state?: string } | undefined)?.state;
+      return state !== 'active';
+    }, 5_000).catch(() => {});
+    expect(['retry', 'created']).toContain(state);
   });
 
   it('never runs a job that another instance holds the lease for', async () => {
@@ -353,7 +364,7 @@ describe.skipIf(!url)('durable job queue (Postgres + pg-boss)', () => {
       await newerBoss.stop({ graceful: false, close: true, timeout: 2_000 }).catch(() => {});
     }
     expect([...ran].sort()).toEqual([...ids].sort());
-  });
+  }, 40_000); // usually ~4.5 s: close to Vitest's 5 s default
 
   it('lets a running job finish when it completes within the grace period', async () => {
     const res = await jobs.handleWebhook({ deliveryId: deliveryId(), event: 'issues', payload: issueEvent('opened') });
