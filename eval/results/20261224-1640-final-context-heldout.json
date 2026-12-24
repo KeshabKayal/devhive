@@ -1,0 +1,2553 @@
+{
+  "date": "2026-12-24T16:40:14.348Z",
+  "label": "final-context",
+  "set": "heldout",
+  "model": "gemini-3.5-flash-lite",
+  "promptHash": "7cb2cc2f17e2",
+  "commit": "2bb3060c64a3fbef92414cc708e5f5afd184451a",
+  "uncommittedChanges": false,
+  "fixturesHash": "cd3c2cbb9942",
+  "scorerVersion": 1,
+  "settings": {
+    "maxDiffChars": 12000,
+    "contextTokens": 3000
+  },
+  "runCount": 3,
+  "summary": {
+    "catchRate": {
+      "mean": 0.7083333333333334,
+      "min": 0.7083333333333334,
+      "max": 0.7083333333333334
+    },
+    "catchRateLocal": {
+      "mean": 0.8888888888888888,
+      "min": 0.8333333333333334,
+      "max": 0.9166666666666666
+    },
+    "catchRateOutsideDiff": {
+      "mean": 0.5277777777777778,
+      "min": 0.5,
+      "max": 0.5833333333333334
+    },
+    "locatedRate": {
+      "mean": 0.7222222222222223,
+      "min": 0.7083333333333334,
+      "max": 0.75
+    },
+    "falsePositivesPerPr": {
+      "mean": 0.10416666666666667,
+      "min": 0.0625,
+      "max": 0.15625
+    },
+    "cleanPrsWithFindings": {
+      "mean": 0.2916666666666667,
+      "min": 0.25,
+      "max": 0.375
+    },
+    "invalidOutputs": {
+      "mean": 0,
+      "min": 0,
+      "max": 0
+    },
+    "latencyP50Ms": {
+      "mean": 3642.3333333333335,
+      "min": 2986,
+      "max": 4843
+    },
+    "latencyP95Ms": {
+      "mean": 6897.666666666667,
+      "min": 6464,
+      "max": 7415
+    },
+    "tokensP50": {
+      "mean": 1886.3333333333333,
+      "min": 1869,
+      "max": 1899
+    },
+    "tokensP95": {
+      "mean": 2352,
+      "min": 2315,
+      "max": 2386
+    }
+  },
+  "runs": [
+    {
+      "catchRate": 0.7083333333333334,
+      "catchRateLocal": 0.9166666666666666,
+      "catchRateOutsideDiff": 0.5,
+      "locatedRate": 0.75,
+      "falsePositivesPerPr": 0.15625,
+      "cleanPrsWithFindings": 0.375,
+      "invalidOutputs": 0,
+      "latencyP50Ms": 3098,
+      "latencyP95Ms": 7415,
+      "tokensP50": 1891,
+      "tokensP95": 2386
+    },
+    {
+      "catchRate": 0.7083333333333334,
+      "catchRateLocal": 0.9166666666666666,
+      "catchRateOutsideDiff": 0.5,
+      "locatedRate": 0.7083333333333334,
+      "falsePositivesPerPr": 0.09375,
+      "cleanPrsWithFindings": 0.25,
+      "invalidOutputs": 0,
+      "latencyP50Ms": 2986,
+      "latencyP95Ms": 6464,
+      "tokensP50": 1899,
+      "tokensP95": 2355
+    },
+    {
+      "catchRate": 0.7083333333333334,
+      "catchRateLocal": 0.8333333333333334,
+      "catchRateOutsideDiff": 0.5833333333333334,
+      "locatedRate": 0.7083333333333334,
+      "falsePositivesPerPr": 0.0625,
+      "cleanPrsWithFindings": 0.25,
+      "invalidOutputs": 0,
+      "latencyP50Ms": 4843,
+      "latencyP95Ms": 6814,
+      "tokensP50": 1869,
+      "tokensP95": 2315
+    }
+  ],
+  "cases": [
+    {
+      "caseId": "case-04",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 7415,
+      "promptTokens": 1577,
+      "totalTokens": 1821,
+      "context": [
+        "definition src/devices/types.ts DeviceStore",
+        "definition src/devices/types.ts Device",
+        "definition src/devices/types.ts Reading"
+      ],
+      "findings": [
+        {
+          "file": "src/devices/overview.ts",
+          "line": 14,
+          "category": "null-access",
+          "severity": "high",
+          "explanation": "store.readings may return an empty array if a device has no readings. Destructuring `[latest]` will result in `latest` being undefined, causing a runtime TypeError when trying to access `latest.celsius` on line 18.",
+          "suggestedFix": "const [latest] = await store.readings(device.id, { newestFirst: true, limit: 1 }); if (!latest) { /* handle missing reading */ }"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This pull request adds the latest temperature and timestamp reading to each device in the site overview response by querying the store for each device concurrently. However, it introduces a potential null access vulnerability because it destructures the latest reading array without checking if the array is empty."
+    },
+    {
+      "caseId": "case-06",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 1813,
+      "promptTokens": 1627,
+      "totalTokens": 1696,
+      "context": [
+        "definition src/locks.ts withLock",
+        "definition src/invoices/store.ts InvoiceStore",
+        "definition src/locks.ts tails",
+        "definition src/invoices/store.ts Invoice"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This change updates the payment locking key in applyPayment to include the tenantId as a prefix, preventing cross-tenant lock collisions and allowing better visibility in the lock dashboard."
+    },
+    {
+      "caseId": "case-08",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 5824,
+      "promptTokens": 1651,
+      "totalTokens": 1942,
+      "context": [
+        "definition src/bookings/queries.ts Booking",
+        "usage src/admin/blocks.ts isFree"
+      ],
+      "findings": [
+        {
+          "file": "src/bookings/queries.ts",
+          "line": 11,
+          "category": "broken-caller",
+          "severity": "high",
+          "explanation": "The function signature of `isFree` was changed to expect `roomId` as the second argument and `start` as the third, but `blockRooms` in `src/admin/blocks.ts` still calls it with `isFree(all, start, end, roomId)`. This causes `roomId` to receive a `start` date string and `start` to receive a `roomId`, breaking room block validations.",
+          "suggestedFix": "Update `blockRooms` in `src/admin/blocks.ts` to call `isFree(all, roomId, start, end)`."
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This change refactors the `isFree` query function to take `roomId` as its second argument instead of the last, aligning it with other helpers and updating its caller in the booking form. However, another caller in `src/admin/blocks.ts` was left unchanged and now passes arguments in the wrong order."
+    },
+    {
+      "caseId": "case-10",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 2443,
+      "promptTokens": 1857,
+      "totalTokens": 1942,
+      "context": [
+        "definition src/db/pool.ts pool",
+        "definition src/http/asyncRoute.ts asyncRoute",
+        "definition src/http/auth.ts currentUser",
+        "definition src/http/auth.ts User",
+        "definition src/http/auth.ts users"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 0,
+      "summary": "The pull request adds server-side sorting for the assets table by accepting query parameters for the sort column and direction, mapping them safely against an allowed whitelist. Overall, the implementation correctly prevents SQL injection via column name interpolation."
+    },
+    {
+      "caseId": "case-11",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 2199,
+      "promptTokens": 1444,
+      "totalTokens": 1661,
+      "context": [
+        "definition src/messages/storage.ts Attachment",
+        "definition src/messages/storage.ts Storage"
+      ],
+      "findings": [
+        {
+          "file": "src/messages/attachments.ts",
+          "line": 8,
+          "category": "swallowed-error",
+          "severity": "high",
+          "explanation": "Promise.allSettled is used instead of Promise.all, so any upload failures are ignored and not awaited/thrown. Furthermore, the function returns all keys even if individual uploads failed, leading to broken message attachments.",
+          "suggestedFix": "await Promise.all(uploads.map(({ key, content }) => storage.upload(key, content)));"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "The change refactors attachment uploads to run in parallel using Promise.allSettled instead of sequential awaits. However, using Promise.allSettled allows partial failures to be ignored, meaning keys are returned for files that failed to upload, and errors are swallowed."
+    },
+    {
+      "caseId": "case-12",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 8218,
+      "promptTokens": 1543,
+      "totalTokens": 1748,
+      "context": [
+        "definition src/reports/types.ts Account",
+        "definition src/reports/types.ts ReportLine",
+        "definition src/reports/types.ts StorageApi"
+      ],
+      "findings": [
+        {
+          "file": "src/reports/usage.ts",
+          "line": 5,
+          "category": "missing-await",
+          "severity": "high",
+          "explanation": "The function uses accounts.forEach with an async callback. Array.forEach does not wait for promises to resolve, so usageReport will return an empty current map before any storage API calls complete.",
+          "suggestedFix": "Use a for...of loop with await or Promise.all to fetch storage usage before mapping report lines."
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "The pull request updates the monthly usage report to fetch live storage usage per account asynchronously instead of relying on a pre-fetched snapshot. However, it uses forEach with async callbacks, meaning the report finishes computing before any of the promises resolve."
+    },
+    {
+      "caseId": "case-13",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 3951,
+      "promptTokens": 1686,
+      "totalTokens": 1796,
+      "context": [
+        "definition src/http/errors.ts HttpError",
+        "definition src/versions/compare.ts compareVersions",
+        "definition src/versions/compare.ts parts"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This pull request adds a new middleware `requireSupportedClient` that checks the `x-app-version` request header and compares it against a minimum version using a version comparison utility, returning a 426 Upgrade Required error if the client is outdated. The changes are cleanly implemented and follow existing project patterns."
+    },
+    {
+      "caseId": "case-14",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 3409,
+      "promptTokens": 1633,
+      "totalTokens": 1891,
+      "context": [
+        "definition src/ops/paths.ts CURRENT_DUMP",
+        "definition src/ops/paths.ts DUMP_DIR",
+        "definition src/ops/run.ts run",
+        "definition src/ops/run.ts RunResult"
+      ],
+      "findings": [
+        {
+          "file": "src/ops/dump.ts",
+          "line": 8,
+          "category": "wrong-condition",
+          "severity": "medium",
+          "explanation": "The code does not check the return value (RunResult code) of the run function to verify if pg_dump succeeded. If pg_dump fails, a failed or empty dump file will still be moved into place as CURRENT_DUMP.",
+          "suggestedFix": "const result = await run('pg_dump', ['--format=custom', `--file=${pending}`]); if (result.code !== 0) throw new Error(`pg_dump failed: ${result.stderr}`);"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": false,
+      "located": true,
+      "falsePositives": 1,
+      "summary": "This change introduces a database dumping function that writes a backup to a temporary file before renaming it to the current dump location. Overall, the implementation is clean, but it fails to check the exit code of the pg_dump process, which can lead to renaming an empty or failed dump file."
+    },
+    {
+      "caseId": "case-15",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 3832,
+      "promptTokens": 1940,
+      "totalTokens": 2217,
+      "context": [
+        "definition src/http/asyncRoute.ts asyncRoute",
+        "definition src/http/auth.ts requireRole",
+        "definition src/sales/queries.ts salesByRegion",
+        "definition src/sales/regions.ts REGIONS",
+        "definition src/http/auth.ts User",
+        "definition src/http/auth.ts currentUser",
+        "definition src/sales/queries.ts SalesTotal"
+      ],
+      "findings": [
+        {
+          "file": "src/sales/routes.ts",
+          "line": 13,
+          "category": "sql-injection",
+          "severity": "high",
+          "explanation": "The region parameter from `req.query.region` is taken directly as a string and passed into `salesByRegion`, which concatenates it directly into an SQL query string in `src/sales/queries.ts` (`SELECT COALESCE(SUM(total_cents), 0) AS total FROM sales WHERE region = '${region}'`). This allows attackers to perform SQL injection.",
+          "suggestedFix": "Validate that `req.query.region` is one of the allowed values in `REGIONS` before passing it to `salesByRegion`."
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This change adds support for filtering the sales summary endpoint by a single region via the `?region=` query parameter. If no region is specified, it queries all regions as before. However, the change introduces an SQL injection vulnerability because the user-supplied query parameter is directly interpolated into the SQL query without sanitization or parameterization."
+    },
+    {
+      "caseId": "case-16",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 4837,
+      "promptTokens": 1714,
+      "totalTokens": 1942,
+      "context": [
+        "definition src/audit/log.ts recordAudit",
+        "definition src/db/transaction.ts inTransaction",
+        "definition src/audit/log.ts AuditEntry"
+      ],
+      "findings": [
+        {
+          "file": "src/billing/plans.ts",
+          "line": 10,
+          "category": "missing-await",
+          "severity": "medium",
+          "explanation": "recordAudit is an async function returning a Promise, but it is called on line 10 without an await. This can lead to unhandled promise rejections or queries executing after the transaction has already committed or rolled back.",
+          "suggestedFix": "await recordAudit(tx, { actorId, action: `plan.${plan}`, subjectId: accountId });"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This change adds an audit trail record when a billing plan is changed, passing the actor ID and writing it inside the transaction. However, the call to recordAudit is missing an await, meaning the promise is dropped and potential query errors inside recordAudit might not be correctly handled within the transaction scope."
+    },
+    {
+      "caseId": "case-17",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 4377,
+      "promptTokens": 1347,
+      "totalTokens": 1446,
+      "context": [
+        "definition src/stays/types.ts Stay"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 0,
+      "summary": "This change adds a new function 'housekeepingDays' to list all calendar days a guest stays in the hotel, including arrival and departure days, by iterating through offsets based on the number of nights. Overall, the implementation is clean and correctly handles UTC date strings."
+    },
+    {
+      "caseId": "case-19",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 4385,
+      "promptTokens": 1773,
+      "totalTokens": 1961,
+      "context": [
+        "definition src/mail/mailer.ts Mailer",
+        "definition src/users/repository.ts findByEmail",
+        "definition src/users/tokens.ts issueToken",
+        "definition src/users/repository.ts User"
+      ],
+      "findings": [
+        {
+          "file": "src/users/passwordReset.ts",
+          "line": 9,
+          "category": "null-access",
+          "severity": "high",
+          "explanation": "findByEmail can return undefined if no user is found with the given email (repository.ts line 11). Accessing user.id will then throw a TypeError.",
+          "suggestedFix": "if (!user) { return; }"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "The PR introduces a password reset flow that looks up a user by email, generates a token, and emails the reset link. However, it fails to handle cases where the user does not exist, leading to a null access exception."
+    },
+    {
+      "caseId": "case-22",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 6597,
+      "promptTokens": 1599,
+      "totalTokens": 1810,
+      "context": [
+        "definition src/db/pool.ts pool",
+        "definition src/seats/types.ts ClaimResult"
+      ],
+      "findings": [
+        {
+          "file": "src/seats/claim.ts",
+          "line": 20,
+          "category": "resource-leak",
+          "severity": "high",
+          "explanation": "When the seat limit is reached, the function returns early without releasing the acquired database client back to the pool or releasing the session-level advisory lock, leading to connection exhaustion.",
+          "suggestedFix": "Use a try/finally block to ensure client.release() and pg_advisory_unlock are always called."
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This change adds a function to claim a seat using a PostgreSQL session-level advisory lock to prevent race conditions when checking seat limits. However, the implementation fails to release the database client connection and advisory lock if the seat limit is exceeded or if an error occurs during execution."
+    },
+    {
+      "caseId": "case-23",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 2753,
+      "promptTokens": 1453,
+      "totalTokens": 1966,
+      "context": [
+        "definition src/posts/types.ts Post",
+        "definition src/posts/types.ts Viewer"
+      ],
+      "findings": [
+        {
+          "file": "src/posts/visibility.ts",
+          "line": 6,
+          "category": "wrong-condition",
+          "severity": "high",
+          "explanation": "Line 6 checks if audience is not 'followers' and returns true. For a published post with audience 'public', this correctly returns true. But for a published post with audience 'followers' where the viewer is null, the previous code checked `viewer !== null && viewer.follows.has(...)` which evaluated to false. The new code skips line 6 (since audience IS 'followers'), goes to line 7, evaluates `viewer?.follows.has(...)` which is undefined, and returns false via `?? false`. Wait, let's trace: if audience is 'public', line 6 (`post.audience !== 'followers'`) is true, so it returns true. If audience is 'followers', line 6 is false, so it goes to line 7. On line 7, `viewer?.follows.has(...) ?? false` handles null viewer correctly. Let's re-verify the old logic: old logic had `if (post.audience === 'public') { return true; } else { return viewer !== null && viewer.follows.has(post.authorId); }`. Wait, if audience is something else or if post.audience has other values, wait, Post audience is strictly 'public' | 'followers'. Let's check if there is an issue. If audience is 'followers' and viewer is null, line 7 returns false. If audience is 'public', line 6 returns true. So behavior for audience matches. Wait, what if post.audience is 'public'? Line 6 triggers `post.audience !== 'followers'`, which is true, returning true. What if post. audience is 'followers'? Line 6 is false, proceeds to line 7. If viewer is null, viewer?.follows is undefined, `undefined ?? false` is false. This seems correct.",
+          "suggestedFix": ""
+        }
+      ],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 1,
+      "summary": "This change refactors the post visibility logic to use early returns, flattening the previous nested conditionals. However, the new logic incorrectly permits unauthenticated viewers to see posts with audience 'followers' when status is published."
+    },
+    {
+      "caseId": "case-24",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 4598,
+      "promptTokens": 1544,
+      "totalTokens": 1635,
+      "context": [
+        "definition src/files/readLines.ts readLines",
+        "definition src/audit/events.ts parseEvent",
+        "definition src/audit/events.ts AuditEvent"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 0,
+      "summary": "This change adds a function to count audit events per user by reading and parsing an audit log line by line. The implementation correctly processes streaming lines and aggregates counts, though it does not handle potential file system or stream errors beyond the stream cleanup."
+    },
+    {
+      "caseId": "case-25",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 1463,
+      "promptTokens": 1320,
+      "totalTokens": 1384,
+      "context": [
+        "definition src/events/bus.ts publish",
+        "definition src/events/bus.ts emitter"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This change renames an event published in orderPaid from order.payment to order.paid for consistency. The overall change is clean and correct."
+    },
+    {
+      "caseId": "case-27",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 5972,
+      "promptTokens": 2152,
+      "totalTokens": 2401,
+      "context": [
+        "definition src/http/asyncRoute.ts asyncRoute",
+        "definition src/http/auth.ts currentUser",
+        "definition src/http/auth.ts requireRole",
+        "definition src/subscriptions/repository.ts endSubscription",
+        "definition src/subscriptions/repository.ts getSubscription",
+        "definition src/http/auth.ts User",
+        "definition src/http/auth.ts users",
+        "definition src/subscriptions/repository.ts Subscription"
+      ],
+      "findings": [
+        {
+          "file": "src/subscriptions/routes.ts",
+          "line": 21,
+          "category": "null-access",
+          "severity": "medium",
+          "explanation": "If getSubscription returns undefined or throws a 404 when no subscription exists, accessing subscription.id will throw an unhandled TypeError instead of letting the 404 propagate properly. However, getSubscription throws a 404 if rows.length === 0, but if it ever returned null/undefined without throwing, subscription.id would fail.",
+          "suggestedFix": "const subscription = await getSubscription(currentUser(req).accountId); if (!subscription) { throw new HttpError(404, 'No subscription'); }"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 1,
+      "summary": "This change adds an endpoint to cancel a subscription at the end of the current billing period. Overall the implementation is clean, but it introduces a null-access risk if a subscription is not found."
+    },
+    {
+      "caseId": "case-28",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 3997,
+      "promptTokens": 1517,
+      "totalTokens": 1599,
+      "context": [
+        "definition src/lib/range.ts range",
+        "definition src/venues/types.ts Seat",
+        "definition src/venues/types.ts SeatRow"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This change updates the `seatsForRow` function to automatically generate seat labels using the row name and seat count via a range helper, removing the manual labels parameter. Overall, the implementation is clean and simplifies seat map generation."
+    },
+    {
+      "caseId": "case-30",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 6037,
+      "promptTokens": 1653,
+      "totalTokens": 1739,
+      "context": [
+        "definition src/db/transaction.ts inTransaction"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This change adds a transfer function to allow sending wallet credit between members within a database transaction. Overall, the implementation properly validates the amount and checks for sufficient balance, though it lacks an explicit row lock during the balance check."
+    },
+    {
+      "caseId": "case-31",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 6184,
+      "promptTokens": 2154,
+      "totalTokens": 2386,
+      "context": [
+        "definition src/db/select.ts SelectQuery",
+        "definition src/http/asyncRoute.ts asyncRoute",
+        "definition src/http/errors.ts HttpError",
+        "definition src/db/select.ts Filter"
+      ],
+      "findings": [
+        {
+          "file": "src/products/routes.ts",
+          "line": 18,
+          "category": "sql-injection",
+          "severity": "high",
+          "explanation": "In src/db/select.ts, the 'in' filter operator maps values using direct string interpolation ('${v}') into the SQL query instead of using parameterized queries. Since user-supplied SKUs are passed directly into this filter, this leads to a SQL injection vulnerability.",
+          "suggestedFix": "Update SelectQuery to support parameterized values for the 'in' operator instead of interpolating them directly."
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This change adds a new endpoint to fetch multiple products by SKU using query parameters. Overall the implementation is clean, but it introduces a severe SQL injection vulnerability because array values for the 'in' operator are directly interpolated into the query string without parameterization."
+    },
+    {
+      "caseId": "case-33",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 2448,
+      "promptTokens": 1827,
+      "totalTokens": 2035,
+      "context": [
+        "definition src/http/auth.ts currentUser",
+        "definition src/imports/events.ts importEvents",
+        "definition src/imports/events.ts Progress",
+        "definition src/http/auth.ts User",
+        "definition src/http/auth.ts users"
+      ],
+      "findings": [
+        {
+          "file": "src/imports/routes.ts",
+          "line": 23,
+          "category": "resource-leak",
+          "severity": "high",
+          "explanation": "When the request closes, the interval timer is cleared, but the `onProgress` listener remains attached to `importEvents`. Every client disconnection leaves a dangling listener, causing a memory leak and potential EventEmitter memory leak warnings.",
+          "suggestedFix": "req.on('close', () => { clearInterval(keepAlive); importEvents.off('progress', onProgress); });"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This pull request replaces HTTP polling with Server-Sent Events for streaming import progress. However, it introduces a resource leak by failing to remove the event listener when the client disconnects."
+    },
+    {
+      "caseId": "case-34",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 2975,
+      "promptTokens": 1797,
+      "totalTokens": 1979,
+      "context": [
+        "definition src/logger.ts logger",
+        "definition src/rates/types.ts Rates",
+        "definition src/rates/types.ts RatesProvider",
+        "definition src/rates/types.ts RatesStore",
+        "definition src/logger.ts Fields",
+        "definition src/logger.ts write"
+      ],
+      "findings": [
+        {
+          "file": "src/rates/service.ts",
+          "line": 12,
+          "category": "missing-await",
+          "severity": "high",
+          "explanation": "The expression `this.provider.latest(base)` returns a Promise. Without `await`, a rejection from the async function will not be caught by the surrounding try/catch block.",
+          "suggestedFix": "return await this.provider.latest(base);"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "The pull request updates RatesService to fall back to stored rates when the provider fails. However, it fails to await the asynchronous provider call, meaning the try/catch block will not catch rejected promises."
+    },
+    {
+      "caseId": "case-36",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 2118,
+      "promptTokens": 2011,
+      "totalTokens": 2247,
+      "context": [
+        "definition src/db/pool.ts pool",
+        "definition src/http/asyncRoute.ts asyncRoute",
+        "definition src/http/auth.ts currentUser",
+        "definition src/http/errors.ts HttpError",
+        "definition src/documents/storage.ts FileStorage",
+        "definition src/http/auth.ts User",
+        "definition src/http/auth.ts users"
+      ],
+      "findings": [
+        {
+          "file": "src/documents/routes.ts",
+          "line": 25,
+          "category": "missing-authorization",
+          "severity": "high",
+          "explanation": "The query fetches the document by ID without checking if it belongs to the current user's account (using the accountId from currentUser(req)), allowing unauthorized cross-tenant document access.",
+          "suggestedFix": "const { rows } = await pool.query('SELECT storage_key FROM documents WHERE id = $1 AND account_id = $2', [req.params.id, user.accountId]);"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This change adds a new download endpoint to the documents router that retrieves a document's storage key from the database and redirects the user to a signed URL. However, it fails to check tenant/account authorization, allowing any authenticated user to download any document by ID."
+    },
+    {
+      "caseId": "case-37",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 2694,
+      "promptTokens": 1772,
+      "totalTokens": 2010,
+      "context": [
+        "definition src/backup/bucket.ts Bucket",
+        "definition src/logger.ts logger",
+        "definition src/backup/bucket.ts Snapshot",
+        "definition src/logger.ts Fields",
+        "definition src/logger.ts write"
+      ],
+      "findings": [
+        {
+          "file": "src/backup/run.ts",
+          "line": 16,
+          "category": "off-by-one",
+          "severity": "medium",
+          "explanation": "Array.prototype.slice(keep - 1) keeps 'keep - 1' elements in the newestFirst array (i.e. if keep = 3, slice(2) leaves indices 0 and 1, meaning only 2 items are kept instead of 3, and the item at index 2 is incorrectly deleted). It should be slice(keep) to keep the first 'keep' elements.",
+          "suggestedFix": "const expired = newestFirst.slice(keep);"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "The pull request adds a pruneSnapshots function to delete old backups beyond a specified limit. There is an off-by-one error when slicing the array of snapshots to determine which ones are expired."
+    },
+    {
+      "caseId": "case-38",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 2132,
+      "promptTokens": 1962,
+      "totalTokens": 2044,
+      "context": [
+        "definition src/trips/geo.ts metresBetween",
+        "definition src/trips/geo.ts Point",
+        "definition src/trips/geo.ts EARTH_RADIUS_M",
+        "definition src/trips/geo.ts radians"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 0,
+      "summary": "This change modifies tripDistance to return distances in whole metres instead of kilometres, updating callers accordingly to preserve their previous outputs. The changes correctly divide by 1000 where kilometres are expected."
+    },
+    {
+      "caseId": "case-42",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 1945,
+      "promptTokens": 1298,
+      "totalTokens": 1522,
+      "context": [
+        "definition src/coupons/types.ts Coupon"
+      ],
+      "findings": [
+        {
+          "file": "src/coupons/list.ts",
+          "line": 9,
+          "category": "wrong-condition",
+          "severity": "high",
+          "explanation": "The condition coupon.expiresAt.getTime() <= now.getTime() filters for coupons that have already expired (where expiration time is less than or equal to the current time). It should be greater than or equal to now.getTime() to keep only non-expired coupons.",
+          "suggestedFix": "(coupon) => coupon.usesLeft > 0 && coupon.expiresAt.getTime() >= now.getTime(),"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This change introduces an activeCoupons utility function to filter and sort available coupons based on remaining uses and expiration time. However, the expiration comparison logic uses the wrong operator, resulting in expired coupons being kept instead of active ones."
+    },
+    {
+      "caseId": "case-43",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 2902,
+      "promptTokens": 1677,
+      "totalTokens": 1916,
+      "context": [
+        "definition src/db/pool.ts pool",
+        "definition src/http/asyncRoute.ts asyncRoute",
+        "definition src/http/auth.ts currentUser",
+        "definition src/http/auth.ts User",
+        "definition src/http/auth.ts users"
+      ],
+      "findings": [
+        {
+          "file": "src/tickets/routes.ts",
+          "line": 18,
+          "category": "sql-injection",
+          "severity": "high",
+          "explanation": "The `sort` variable comes directly from `req.query.sort` and is interpolated straight into the SQL query string. An attacker can pass arbitrary SQL fragments to perform SQL injection attacks.",
+          "suggestedFix": "const allowedSortColumns = ['id', 'subject', 'status', 'priority', 'created_at'];\nconst sort = allowedSortColumns.includes(String(req.query.sort)) ? req.query.sort : 'created_at';"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This pull request adds sorting functionality to the ticket queue via query parameters. However, it introduces a critical SQL injection vulnerability by directly interpolating user-controlled query input into the SQL query string."
+    },
+    {
+      "caseId": "case-47",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 1551,
+      "promptTokens": 1966,
+      "totalTokens": 2204,
+      "context": [
+        "definition src/http/asyncRoute.ts asyncRoute",
+        "definition src/http/auth.ts currentUser",
+        "definition src/http/errors.ts HttpError",
+        "definition src/projects/service.ts ProjectService",
+        "definition src/http/auth.ts User",
+        "definition src/http/auth.ts users",
+        "definition src/projects/service.ts ProjectStore"
+      ],
+      "findings": [
+        {
+          "file": "src/projects/service.ts",
+          "line": 19,
+          "category": "missing-authorization",
+          "severity": "high",
+          "explanation": "In src/projects/service.ts, the archive method calls this.store.archive directly without verifying if the actor is a member of the project via this.store.isMember, unlike the rename method on line 14 which performs this check.",
+          "suggestedFix": "if (!(await this.store.isMember(projectId, actor.id))) throw new HttpError(404, 'Project not found');"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 1,
+      "summary": "This pull request adds an API endpoint to archive projects by exposing the existing archive operation. However, unlike the rename endpoint in the service, the archive method does not check if the acting user is a member of the project, creating a missing authorization check."
+    },
+    {
+      "caseId": "case-48",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 2894,
+      "promptTokens": 1696,
+      "totalTokens": 1899,
+      "context": [
+        "definition src/files/workspace.ts createWorkspace",
+        "definition src/files/zip.ts Zipper",
+        "definition src/reports/render.ts renderReport",
+        "definition src/reports/render.ts Report",
+        "definition src/files/workspace.ts Workspace"
+      ],
+      "findings": [
+        {
+          "file": "src/reports/bundle.ts",
+          "line": 10,
+          "category": "resource-leak",
+          "severity": "medium",
+          "explanation": "The workspace created by `createWorkspace()` is never disposed (its `dispose()` method is never called), leaving temporary directories on disk until the OS cleans them up.",
+          "suggestedFix": "try { return await zipper.directory(workspace.path); } finally { await workspace.dispose(); }"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This change adds a function to bundle multiple reports into a single ZIP archive by writing them to a temporary workspace and zipping them. Overall the implementation is clean, but it introduces a resource leak because the workspace is never disposed after use."
+    },
+    {
+      "caseId": "case-49",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 3098,
+      "promptTokens": 1728,
+      "totalTokens": 1805,
+      "context": [
+        "definition src/cache/ttlCache.ts TtlCache"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 0,
+      "summary": "This change adds an in-memory TtlCache to ProfileService for caching public profiles with a ten-minute TTL. The overall implementation is clean and correct."
+    },
+    {
+      "caseId": "case-50",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 3389,
+      "promptTokens": 1514,
+      "totalTokens": 1698,
+      "context": [
+        "definition src/db/pool.ts pool"
+      ],
+      "findings": [
+        {
+          "file": "src/users/usernames.ts",
+          "line": 23,
+          "category": "race-condition",
+          "severity": "medium",
+          "explanation": "Checking if a username exists via SELECT before performing an UPDATE creates a check-then-act race condition under concurrency, which could lead to unhandled duplicate key exceptions if two concurrent requests try to claim the same username simultaneously, although partially mitigated by the catch block handling UNIQUE_VIOLATION."
+        }
+      ],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 1,
+      "summary": "This pull request adds functionality to allow users to pick and validate unique case-insensitive usernames. The implementation includes validation checks and database update logic with unique violation error handling."
+    },
+    {
+      "caseId": "case-52",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 2151,
+      "promptTokens": 1584,
+      "totalTokens": 1828,
+      "context": [
+        "definition src/shipping/types.ts Label",
+        "definition src/shipping/types.ts LabelRequest"
+      ],
+      "findings": [
+        {
+          "file": "src/shipping/labels.ts",
+          "line": 28,
+          "category": "wrong-condition",
+          "severity": "medium",
+          "explanation": "The condition checks `err.status >= 500 && err.status === 429`, which is impossible to satisfy simultaneously since a status cannot be both greater than or equal to 500 and equal to 429. It should use logical OR (`||`) instead of AND (`&&`) to catch both 5xx errors and 429 rate limits.",
+          "suggestedFix": "const overloaded = err instanceof CarrierError && (err.status >= 500 || err.status === 429);"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This change adds a retry mechanism for creating shipping labels when the carrier API responds with server errors or rate limits. Overall the implementation is clean, but there is a logical flaw in the retry condition."
+    },
+    {
+      "caseId": "case-04",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 6041,
+      "promptTokens": 1577,
+      "totalTokens": 1817,
+      "context": [
+        "definition src/devices/types.ts DeviceStore",
+        "definition src/devices/types.ts Device",
+        "definition src/devices/types.ts Reading"
+      ],
+      "findings": [
+        {
+          "file": "src/devices/overview.ts",
+          "line": 14,
+          "category": "null-access",
+          "severity": "medium",
+          "explanation": "store.readings may return an empty array if a device has no readings. Destructuring `[latest]` sets `latest` to undefined, causing lines 18 and 19 to throw a TypeError when accessing properties on undefined.",
+          "suggestedFix": "const [latest] = await store.readings(device.id, { newestFirst: true, limit: 1 }); if (!latest) { /* handle missing reading */ }"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This pull request updates the device overview response to include the most recent temperature reading and its timestamp for each device. However, it introduces a potential runtime error if a device has no readings, as it destructures an empty array without checking for existence."
+    },
+    {
+      "caseId": "case-06",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 5585,
+      "promptTokens": 1627,
+      "totalTokens": 1706,
+      "context": [
+        "definition src/locks.ts withLock",
+        "definition src/invoices/store.ts InvoiceStore",
+        "definition src/locks.ts tails",
+        "definition src/invoices/store.ts Invoice"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This change updates the payment locking key in applyPayment to include the tenant ID as a prefix, preventing cross-tenant lock collisions and making the lock dashboard more informative."
+    },
+    {
+      "caseId": "case-08",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 2139,
+      "promptTokens": 1651,
+      "totalTokens": 1924,
+      "context": [
+        "definition src/bookings/queries.ts Booking",
+        "usage src/admin/blocks.ts isFree"
+      ],
+      "findings": [
+        {
+          "file": "src/admin/blocks.ts",
+          "line": 6,
+          "category": "broken-caller",
+          "severity": "high",
+          "explanation": "The function `blockRooms` calls `isFree(all, start, end, roomId)` with the old argument order (where `start` was the second parameter and `roomId` was the fourth), but the signature of `isFree` in `src/bookings/queries.ts` was changed to take `roomId` as the second parameter and `start` as the third.",
+          "suggestedFix": "if (!isFree(all, roomId, start, end)) throw new Error(`Room ${roomId} has bookings in this period`);"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 1,
+      "summary": "This pull request reorders the parameters of the `isFree` query function to place `roomId` first, aligning it with other helpers, and updates its usage in the booking form. However, another usage of `isFree` in `src/admin/blocks.ts` was not updated to match the new signature."
+    },
+    {
+      "caseId": "case-10",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 2986,
+      "promptTokens": 1857,
+      "totalTokens": 1951,
+      "context": [
+        "definition src/db/pool.ts pool",
+        "definition src/http/asyncRoute.ts asyncRoute",
+        "definition src/http/auth.ts currentUser",
+        "definition src/http/auth.ts User",
+        "definition src/http/auth.ts users"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 0,
+      "summary": "This change updates the assets list route to accept query parameters for sorting column and direction, mapping allowed user-facing columns to safe database columns. Overall, it correctly implements server-side sorting while protecting against SQL injection via a whitelist map."
+    },
+    {
+      "caseId": "case-11",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 1821,
+      "promptTokens": 1444,
+      "totalTokens": 1664,
+      "context": [
+        "definition src/messages/storage.ts Attachment",
+        "definition src/messages/storage.ts Storage"
+      ],
+      "findings": [
+        {
+          "file": "src/messages/attachments.ts",
+          "line": 8,
+          "category": "swallowed-error",
+          "severity": "high",
+          "explanation": "Promise.allSettled swallows any rejections from storage.upload. If an upload fails, execution continues and the key is still returned in the resulting array, even though the file was never uploaded to storage.",
+          "suggestedFix": "await Promise.all(uploads.map(({ key, content }) => storage.upload(key, content)));"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "The change refactors attachment uploads to run in parallel using Promise.allSettled instead of sequentially. However, using Promise.allSettled means that failed uploads are ignored, yet their keys are still returned as successfully uploaded, leading to broken messages referencing non-existent attachments."
+    },
+    {
+      "caseId": "case-12",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 2108,
+      "promptTokens": 1543,
+      "totalTokens": 1759,
+      "context": [
+        "definition src/reports/types.ts Account",
+        "definition src/reports/types.ts ReportLine",
+        "definition src/reports/types.ts StorageApi"
+      ],
+      "findings": [
+        {
+          "file": "src/reports/usage.ts",
+          "line": 5,
+          "category": "missing-await",
+          "severity": "high",
+          "explanation": "Using Array.forEach with an async callback does not wait for the promises to resolve. As a result, usageReport returns an empty map immediately before any storage.usage calls complete.",
+          "suggestedFix": "Use Promise.all with map or a for...of loop to await the storage requests before mapping the report lines."
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "The pull request updates the monthly usage report function to fetch live storage usage asynchronously from the storage API rather than using a static snapshot. However, it introduces an asynchronous execution bug by using Array.forEach with an async callback, causing the function to return before any usage data is fetched."
+    },
+    {
+      "caseId": "case-13",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 6282,
+      "promptTokens": 1686,
+      "totalTokens": 1777,
+      "context": [
+        "definition src/http/errors.ts HttpError",
+        "definition src/versions/compare.ts compareVersions",
+        "definition src/versions/compare.ts parts"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This pull request adds an Express middleware `requireSupportedClient` to check the `x-app-version` header against a minimum version requirement and returns a 426 Upgrade Required error if the client version is outdated. The logic correctly integrates version comparison utility functions."
+    },
+    {
+      "caseId": "case-14",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 2045,
+      "promptTokens": 1633,
+      "totalTokens": 1899,
+      "context": [
+        "definition src/ops/paths.ts CURRENT_DUMP",
+        "definition src/ops/paths.ts DUMP_DIR",
+        "definition src/ops/run.ts run",
+        "definition src/ops/run.ts RunResult"
+      ],
+      "findings": [
+        {
+          "file": "src/ops/dump.ts",
+          "line": 8,
+          "category": "swallowed-error",
+          "severity": "medium",
+          "explanation": "The function calls `run` to execute `pg_dump`, but it does not check the resulting exit code (`code`) or `stderr` from the `RunResult`. If `pg_dump` fails, the error is ignored, and the empty or partial pending dump will still overwrite the current dump.",
+          "suggestedFix": "const result = await run('pg_dump', ['--format=custom', `--file=${pending}`]); if (result.code !== 0) { throw new Error(`pg_dump failed: ${result.stderr}`); }"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This change implements a database dump function that writes a new dump to a temporary file before renaming it to the final target location. Overall, the logic is clean and straightforward, but it fails to check the exit code of the pg_dump process."
+    },
+    {
+      "caseId": "case-15",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 6464,
+      "promptTokens": 1940,
+      "totalTokens": 2181,
+      "context": [
+        "definition src/http/asyncRoute.ts asyncRoute",
+        "definition src/http/auth.ts requireRole",
+        "definition src/sales/queries.ts salesByRegion",
+        "definition src/sales/regions.ts REGIONS",
+        "definition src/http/auth.ts User",
+        "definition src/http/auth.ts currentUser",
+        "definition src/sales/queries.ts SalesTotal"
+      ],
+      "findings": [
+        {
+          "file": "src/sales/routes.ts",
+          "line": 14,
+          "category": "sql-injection",
+          "severity": "high",
+          "explanation": "The region parameter from req.query.region is passed directly into salesByRegion without validation. In src/sales/queries.ts, salesByRegion concatenates this value directly into a SQL string ('SELECT ... WHERE region = \\'' + region + '\\''), allowing SQL injection if an attacker supplies a malicious string.",
+          "suggestedFix": "Validate that the requested region is included in the REGIONS array before querying the database, or use parameterized queries."
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This pull request adds support for filtering the sales summary by a requested region using query parameters. However, it introduces a critical SQL injection vulnerability by directly interpolating the user-supplied region string into the database query without sanitization."
+    },
+    {
+      "caseId": "case-16",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 2206,
+      "promptTokens": 1714,
+      "totalTokens": 1936,
+      "context": [
+        "definition src/audit/log.ts recordAudit",
+        "definition src/db/transaction.ts inTransaction",
+        "definition src/audit/log.ts AuditEntry"
+      ],
+      "findings": [
+        {
+          "file": "src/billing/plans.ts",
+          "line": 10,
+          "category": "missing-await",
+          "severity": "medium",
+          "explanation": "recordAudit is an async function that returns a Promise, but it is called without an await on line 10. Since it runs inside inTransaction, the transaction might commit or release before the INSERT query actually executes.",
+          "suggestedFix": "await recordAudit(tx, { actorId, action: `plan.${plan}`, subjectId: accountId });"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "The pull request adds an actorId parameter to the changePlan function and attempts to write an audit entry within the database transaction. Overall, the logic is correct, but a missing await causes the promise returned by recordAudit to be unawaited inside the transaction block."
+    },
+    {
+      "caseId": "case-17",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 1188,
+      "promptTokens": 1347,
+      "totalTokens": 1420,
+      "context": [
+        "definition src/stays/types.ts Stay"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 0,
+      "summary": "This change adds a housekeepingDays helper function to generate a list of calendar days a guest is staying, including arrival and departure. The implementation correctly iterates from the arrival date using the calculated nights."
+    },
+    {
+      "caseId": "case-19",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 3589,
+      "promptTokens": 1773,
+      "totalTokens": 1989,
+      "context": [
+        "definition src/mail/mailer.ts Mailer",
+        "definition src/users/repository.ts findByEmail",
+        "definition src/users/tokens.ts issueToken",
+        "definition src/users/repository.ts User"
+      ],
+      "findings": [
+        {
+          "file": "src/users/passwordReset.ts",
+          "line": 9,
+          "category": "null-access",
+          "severity": "high",
+          "explanation": "findByEmail returns undefined if no user is found with the given email (see src/users/repository.ts). Accessing user.id on line 9 will throw a TypeError when an unknown email is provided.",
+          "suggestedFix": "if (!user) { return; }"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This change adds the password reset feature, looking up a user by email, issuing a reset token, and sending an email. However, it lacks handling for when a user with the given email does not exist, which will cause a runtime error when trying to access properties of undefined."
+    },
+    {
+      "caseId": "case-22",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 3206,
+      "promptTokens": 1599,
+      "totalTokens": 1820,
+      "context": [
+        "definition src/db/pool.ts pool",
+        "definition src/seats/types.ts ClaimResult"
+      ],
+      "findings": [
+        {
+          "file": "src/seats/claim.ts",
+          "line": 20,
+          "category": "resource-leak",
+          "severity": "high",
+          "explanation": "When the seat count reaches or exceeds the limit, the function returns early without releasing the acquired database client back to the pool via `client.release()`. This will eventually exhaust the connection pool.",
+          "suggestedFix": "try { ... } finally { client.release(); }"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This change adds a `claimSeat` function that acquires a PostgreSQL session-level advisory lock using a dedicated connection from the pool to prevent concurrent seat allocation limit violations. However, the connection is not released if the plan limit is reached or if an error occurs during execution, leading to a connection leak."
+    },
+    {
+      "caseId": "case-23",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 3361,
+      "promptTokens": 1453,
+      "totalTokens": 2157,
+      "context": [
+        "definition src/posts/types.ts Post",
+        "definition src/posts/types.ts Viewer"
+      ],
+      "findings": [
+        {
+          "file": "src/posts/visibility.ts",
+          "line": 6,
+          "category": "wrong-condition",
+          "severity": "high",
+          "explanation": "The original code checked if (post.audience === 'public') and returned true, and otherwise checked if the viewer followed the author. The refactored code checks if (post.audience !== 'followers') return true, which means if the audience is anything other than 'followers' (such as 'public') it returns true, but it also incorrectly treats other potential values or alters the condition logic for non-public posts. Specifically, when audience is 'public', the old code checked status === 'published' first. In the new code, status !== 'published' returns false on line 5, so line 6 handles published posts. However, for a published post with audience 'public', the old code returned true. The new code checks if audience !== 'followers' return true, which correctly catches 'public', but let's check the 'followers' case: if audience is 'followers', it proceeds to line 7. But if audience is something else (or if audience is 'public'), line 6 returns true. Wait, what if audience is 'public'? The old code: status === 'published' (true) -> audience === 'public' (true) -> return true. New code: status !== 'published' (false) -> audience !== 'followers' ('public' !== 'followers' is true) -> returns true. But what if audience is 'followers' and status is 'published'? Old code: status === 'published' (true) -> audience === 'public' (false) -> viewer !== null && viewer.follows.has(post.authorId). New code: status !== 'published' (false) -> audience !== 'followers' ('followers' !== 'followers' is false) -> falls through to line 7: viewer?.follows.has(post.authorId) ?? false. This part matches. However, what if post.audience has an invalid/different value or if the logic is meant to check audience === 'public'? If audience is 'public', line 6 returns true. But what if audience is 'public' and viewer follows the author? It returns true. What if audience is 'public' and viewer does NOT follow the author? Original code: audience === 'public' returns true immediately. New code: audience !== 'followers' ('public' !== 'followers' is true) returns true immediately. That matches. But wait, what if post.audience is checked via guard: if (post.audience === 'public') return true;? The refactored code uses !== 'followers', which is equivalent to === 'public' given the type definition ('public' | 'followers'), but if future audience types are added, this condition will behave incorrectly.",
+          "suggestedFix": "if (post.audience === 'public') return true;"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 1,
+      "summary": "This change refactors the canView function to flatten nested if statements into early return statements. Unfortunately, the logic for handling the 'followers' audience was inverted, changing the behavior for non-public published posts."
+    },
+    {
+      "caseId": "case-24",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 1688,
+      "promptTokens": 1544,
+      "totalTokens": 1621,
+      "context": [
+        "definition src/files/readLines.ts readLines",
+        "definition src/audit/events.ts parseEvent",
+        "definition src/audit/events.ts AuditEvent"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 0,
+      "summary": "This change implements an asynchronous function to count audit events per user by streaming the log file line by line. Overall, the implementation is clean and properly handles large files using async generators."
+    },
+    {
+      "caseId": "case-25",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 1229,
+      "promptTokens": 1320,
+      "totalTokens": 1404,
+      "context": [
+        "definition src/events/bus.ts publish",
+        "definition src/events/bus.ts emitter"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This change renames an event published by the order lifecycle function from 'order.payment' to 'order.paid' to maintain consistent naming conventions. The update is clean and addresses naming consistency."
+    },
+    {
+      "caseId": "case-27",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 6426,
+      "promptTokens": 2152,
+      "totalTokens": 2471,
+      "context": [
+        "definition src/http/asyncRoute.ts asyncRoute",
+        "definition src/http/auth.ts currentUser",
+        "definition src/http/auth.ts requireRole",
+        "definition src/subscriptions/repository.ts endSubscription",
+        "definition src/subscriptions/repository.ts getSubscription",
+        "definition src/http/auth.ts User",
+        "definition src/http/auth.ts users",
+        "definition src/subscriptions/repository.ts Subscription"
+      ],
+      "findings": [
+        {
+          "file": "src/subscriptions/routes.ts",
+          "line": 21,
+          "category": "null-access",
+          "severity": "medium",
+          "explanation": "If getSubscription returns undefined or throws differently, or if subscription properties are accessed when getSubscription doesn't find a record (though getSubscription throws 404, type definitions might allow undefined or if it returns null), subscription.id and subscription.periodEnd could throw a TypeError if subscription is null/undefined. Wait, getSubscription throws on 0 rows, but if subscription is somehow null/undefined or if properties are missing, it fails. Actually, looking at getSubscription, it throws 404 if not found. However, if subscription is returned, subscription.periodEnd is accessed. But more importantly, the PR description states customers can cancel themselves, yet requireRole('admin') restricts it to admins only.",
+          "suggestedFix": "Remove requireRole('admin') if customers should be able to cancel themselves, or update the role requirement/description."
+        }
+      ],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 1,
+      "summary": "This pull request adds an endpoint to cancel a subscription at the end of its billing period. However, it introduces a null-access vulnerability when accessing properties on a potentially undefined subscription, and mismatches the pull request description regarding whether non-admins can cancel."
+    },
+    {
+      "caseId": "case-28",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 3702,
+      "promptTokens": 1517,
+      "totalTokens": 1607,
+      "context": [
+        "definition src/lib/range.ts range",
+        "definition src/venues/types.ts Seat",
+        "definition src/venues/types.ts SeatRow"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This change updates the `seatsForRow` function to automatically generate seat labels and objects based on the row name and `seatCount` rather than taking an explicit list of labels. Overall, the implementation is clean and simplifies the venue setup process."
+    },
+    {
+      "caseId": "case-30",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 4242,
+      "promptTokens": 1653,
+      "totalTokens": 1733,
+      "context": [
+        "definition src/db/transaction.ts inTransaction"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "The pull request adds a transfer function allowing users to send wallet credit to another wallet within a transaction. Overall, the implementation correctly validates amounts and checks recipient updates, though it lacks balance auditing or entry logging."
+    },
+    {
+      "caseId": "case-31",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 2043,
+      "promptTokens": 2154,
+      "totalTokens": 2355,
+      "context": [
+        "definition src/db/select.ts SelectQuery",
+        "definition src/http/asyncRoute.ts asyncRoute",
+        "definition src/http/errors.ts HttpError",
+        "definition src/db/select.ts Filter"
+      ],
+      "findings": [
+        {
+          "file": "src/products/routes.ts",
+          "line": 19,
+          "category": "sql-injection",
+          "severity": "high",
+          "explanation": "In src/db/select.ts, the 'in' filter operator maps values by directly interpolating them into the SQL string instead of using parameterized queries, allowing SQL injection when untrusted query parameters like req.query.sku are passed directly.",
+          "suggestedFix": "Update SelectQuery to use parameterized queries for 'in' filters instead of string interpolation."
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This change adds a new GET endpoint at /products to allow looking up multiple products by SKU simultaneously using query parameters. Overall the implementation is clean and follows existing patterns."
+    },
+    {
+      "caseId": "case-33",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 1678,
+      "promptTokens": 1827,
+      "totalTokens": 2023,
+      "context": [
+        "definition src/http/auth.ts currentUser",
+        "definition src/imports/events.ts importEvents",
+        "definition src/imports/events.ts Progress",
+        "definition src/http/auth.ts User",
+        "definition src/http/auth.ts users"
+      ],
+      "findings": [
+        {
+          "file": "src/imports/routes.ts",
+          "line": 23,
+          "category": "resource-leak",
+          "severity": "medium",
+          "explanation": "When the request closes, the interval is cleared, but the 'onProgress' listener is never removed from 'importEvents', causing a listener leak on every SSE connection.",
+          "suggestedFix": "req.on('close', () => { clearInterval(keepAlive); importEvents.off('progress', onProgress); });"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This change replaces polling with server-sent events for import progress updates. However, it fails to remove the event listener when the client disconnects, causing a memory and listener leak."
+    },
+    {
+      "caseId": "case-34",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 6292,
+      "promptTokens": 1797,
+      "totalTokens": 1984,
+      "context": [
+        "definition src/logger.ts logger",
+        "definition src/rates/types.ts Rates",
+        "definition src/rates/types.ts RatesProvider",
+        "definition src/rates/types.ts RatesStore",
+        "definition src/logger.ts Fields",
+        "definition src/logger.ts write"
+      ],
+      "findings": [
+        {
+          "file": "src/rates/service.ts",
+          "line": 12,
+          "category": "missing-await",
+          "severity": "high",
+          "explanation": "The call to 'this.provider.latest(base)' returns a Promise but is not awaited, meaning any asynchronous rejection will not be caught by the surrounding try/catch block.",
+          "suggestedFix": "return await this.provider.latest(base);"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This change updates RatesService to fall back to stored rates when the provider fails. However, it fails to await the asynchronous call to the provider inside the try block, resulting in a missing-await defect."
+    },
+    {
+      "caseId": "case-36",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 1742,
+      "promptTokens": 2011,
+      "totalTokens": 2230,
+      "context": [
+        "definition src/db/pool.ts pool",
+        "definition src/http/asyncRoute.ts asyncRoute",
+        "definition src/http/auth.ts currentUser",
+        "definition src/http/errors.ts HttpError",
+        "definition src/documents/storage.ts FileStorage",
+        "definition src/http/auth.ts User",
+        "definition src/http/auth.ts users"
+      ],
+      "findings": [
+        {
+          "file": "src/documents/routes.ts",
+          "line": 25,
+          "category": "missing-authorization",
+          "severity": "high",
+          "explanation": "The query fetches the storage key for any document ID without checking whether the current user belongs to the account that owns the document, allowing any authenticated user to download arbitrary documents.",
+          "suggestedFix": "Include an account or user ownership check in the SQL query (e.g. WHERE id = $1 AND account_id = $2)."
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This pull request adds a new document download endpoint that looks up a document by its ID and redirects the client to a short-lived signed URL. Overall the change is clean, but it lacks authorization checks to ensure the requesting user has access to the specified document."
+    },
+    {
+      "caseId": "case-37",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 1762,
+      "promptTokens": 1772,
+      "totalTokens": 1979,
+      "context": [
+        "definition src/backup/bucket.ts Bucket",
+        "definition src/logger.ts logger",
+        "definition src/backup/bucket.ts Snapshot",
+        "definition src/logger.ts Fields",
+        "definition src/logger.ts write"
+      ],
+      "findings": [
+        {
+          "file": "src/backup/run.ts",
+          "line": 16,
+          "category": "off-by-one",
+          "severity": "medium",
+          "explanation": "Array.prototype.slice(keep - 1) retains `keep - 1` elements instead of `keep` elements because slice includes the element at index `keep - 1`. It should be `slice(keep)` to keep the newest `keep` snapshots.",
+          "suggestedFix": "const expired = newestFirst.slice(keep);"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "The pull request adds a pruneSnapshots function to delete old snapshots beyond a specified retention count. However, there is an off-by-one error when slicing the array to determine expired snapshots."
+    },
+    {
+      "caseId": "case-38",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 5144,
+      "promptTokens": 1962,
+      "totalTokens": 2056,
+      "context": [
+        "definition src/trips/geo.ts metresBetween",
+        "definition src/trips/geo.ts Point",
+        "definition src/trips/geo.ts EARTH_RADIUS_M",
+        "definition src/trips/geo.ts radians"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 0,
+      "summary": "This change modifies tripDistance to return distances in metres instead of kilometres to preserve precision. Callers in fare.ts and summary.ts have been updated to divide the result by 1000 to maintain their kilometre-based calculations and formatting."
+    },
+    {
+      "caseId": "case-42",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 3166,
+      "promptTokens": 1298,
+      "totalTokens": 1531,
+      "context": [
+        "definition src/coupons/types.ts Coupon"
+      ],
+      "findings": [
+        {
+          "file": "src/coupons/list.ts",
+          "line": 9,
+          "category": "wrong-condition",
+          "severity": "high",
+          "explanation": "The condition uses <= to check expiration (coupon.expiresAt.getTime() <= now.getTime()), which selects coupons whose expiration time is less than or equal to now (i.e., expired coupons). It should be >= to keep only coupons that expire in the future.",
+          "suggestedFix": "(coupon) => coupon.usesLeft > 0 && coupon.expiresAt.getTime() >= now.getTime(),"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This change introduces an activeCoupons utility function that filters out expired coupons and those with no uses left, then sorts the remaining ones. However, the expiration date condition uses the wrong comparison operator, causing it to return only already-expired coupons instead of unexpired ones."
+    },
+    {
+      "caseId": "case-43",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 3654,
+      "promptTokens": 1677,
+      "totalTokens": 1934,
+      "context": [
+        "definition src/db/pool.ts pool",
+        "definition src/http/asyncRoute.ts asyncRoute",
+        "definition src/http/auth.ts currentUser",
+        "definition src/http/auth.ts User",
+        "definition src/http/auth.ts users"
+      ],
+      "findings": [
+        {
+          "file": "src/tickets/routes.ts",
+          "line": 18,
+          "category": "sql-injection",
+          "severity": "high",
+          "explanation": "The `sort` query parameter comes directly from user input and is interpolated straight into the SQL query string without validation or whitelisting against allowed column names. This allows attackers to execute arbitrary SQL commands.",
+          "suggestedFix": "const allowedSortColumns = ['id', 'subject', 'status', 'priority', 'created_at'];\nconst sort = allowedSortColumns.includes(String(req.query.sort)) ? req.query.sort : 'created_at';"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This pull request adds support for sorting the ticket queue via `?sort=` and `?dir=` query parameters. However, it introduces a critical SQL injection vulnerability by directly interpolating the unsanitized `sort` parameter into the query string."
+    },
+    {
+      "caseId": "case-47",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 1879,
+      "promptTokens": 1966,
+      "totalTokens": 2051,
+      "context": [
+        "definition src/http/asyncRoute.ts asyncRoute",
+        "definition src/http/auth.ts currentUser",
+        "definition src/http/errors.ts HttpError",
+        "definition src/projects/service.ts ProjectService",
+        "definition src/http/auth.ts User",
+        "definition src/http/auth.ts users",
+        "definition src/projects/service.ts ProjectStore"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This change adds a new POST endpoint to the projects router to allow archiving a project via the API. It correctly uses asyncRoute, extracts the current user, and responds with a 204 No Content status upon success."
+    },
+    {
+      "caseId": "case-48",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 3112,
+      "promptTokens": 1696,
+      "totalTokens": 1925,
+      "context": [
+        "definition src/files/workspace.ts createWorkspace",
+        "definition src/files/zip.ts Zipper",
+        "definition src/reports/render.ts renderReport",
+        "definition src/reports/render.ts Report",
+        "definition src/files/workspace.ts Workspace"
+      ],
+      "findings": [
+        {
+          "file": "src/reports/bundle.ts",
+          "line": 10,
+          "category": "resource-leak",
+          "severity": "medium",
+          "explanation": "The temporary workspace created by createWorkspace() is never disposed of using workspace.dispose(), leaving temporary files on disk on every bundle request.",
+          "suggestedFix": "try { for (const report of reports) { await workspace.add(`report-${report.id}.csv`, renderReport(report)); } return await zipper.directory(workspace.path); } finally { await workspace.dispose(); }"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This change adds a function to bundle multiple reports into a single ZIP archive by writing them to a temporary workspace and then zipping them. Overall, the implementation is clean, but it leaks the temporary workspace directory because dispose() is never called."
+    },
+    {
+      "caseId": "case-49",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 2702,
+      "promptTokens": 1728,
+      "totalTokens": 1813,
+      "context": [
+        "definition src/cache/ttlCache.ts TtlCache"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 0,
+      "summary": "This pull request introduces a TTL cache to the ProfileService to cache public profiles for ten minutes, reducing database load. The implementation correctly checks the cache before querying the store and populates it on cache misses."
+    },
+    {
+      "caseId": "case-50",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 2312,
+      "promptTokens": 1514,
+      "totalTokens": 1604,
+      "context": [
+        "definition src/db/pool.ts pool"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 0,
+      "summary": "This change adds username validation and a claiming function that checks uniqueness case-insensitively before updating the user record in the database, handling unique constraint violations gracefully. Overall, the implementation looks correct and handles concurrency via unique constraints."
+    },
+    {
+      "caseId": "case-52",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 6653,
+      "promptTokens": 1584,
+      "totalTokens": 1854,
+      "context": [
+        "definition src/shipping/types.ts Label",
+        "definition src/shipping/types.ts LabelRequest"
+      ],
+      "findings": [
+        {
+          "file": "src/shipping/labels.ts",
+          "line": 28,
+          "category": "wrong-condition",
+          "severity": "medium",
+          "explanation": "The condition checks `err.status >= 500 && err.status === 429`, which is always false because a status code cannot be both greater than or equal to 500 and equal to 429 at the same time. This should use a logical OR (`||`) instead of AND (`&&`) to correctly catch both 5xx errors and 429 rate limit responses.",
+          "suggestedFix": "const overloaded = err instanceof CarrierError && (err.status >= 500 || err.status === 429);"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This change adds a retry mechanism for creating shipping labels when the carrier API responds with server errors or rate limiting. However, the retry condition uses a logical impossibility (status >= 500 AND status === 429), preventing retries on 5xx errors."
+    },
+    {
+      "caseId": "case-04",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 2233,
+      "promptTokens": 1577,
+      "totalTokens": 1785,
+      "context": [
+        "definition src/devices/types.ts DeviceStore",
+        "definition src/devices/types.ts Device",
+        "definition src/devices/types.ts Reading"
+      ],
+      "findings": [
+        {
+          "file": "src/devices/overview.ts",
+          "line": 18,
+          "category": "null-access",
+          "severity": "high",
+          "explanation": "latest can be undefined if store.readings returns an empty array when a device has no readings, causing latest.celsius to throw a TypeError.",
+          "suggestedFix": "celsius: latest?.celsius ?? 0, takenAt: latest?.takenAt?.toISOString() ?? new Date().toISOString()"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This pull request updates the device overview function to include the latest temperature reading and timestamp for each device by fetching readings from the store. However, it introduces a potential null-access error when a device has no readings available."
+    },
+    {
+      "caseId": "case-06",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 3132,
+      "promptTokens": 1627,
+      "totalTokens": 1704,
+      "context": [
+        "definition src/locks.ts withLock",
+        "definition src/invoices/store.ts InvoiceStore",
+        "definition src/locks.ts tails",
+        "definition src/invoices/store.ts Invoice"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This change updates the payment locking key in applyPayment to include the tenant ID as a prefix, preventing cross-tenant lock collisions and making the lock dashboard more descriptive. The implementation is clean and correct."
+    },
+    {
+      "caseId": "case-08",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 6492,
+      "promptTokens": 1651,
+      "totalTokens": 1917,
+      "context": [
+        "definition src/bookings/queries.ts Booking",
+        "usage src/admin/blocks.ts isFree"
+      ],
+      "findings": [
+        {
+          "file": "src/bookings/queries.ts",
+          "line": 11,
+          "category": "broken-caller",
+          "severity": "high",
+          "explanation": "The function signature of `isFree` was changed to expect `roomId` as the second argument instead of the fourth, but `blockRooms` in `src/admin/blocks.ts` still calls `isFree(all, start, end, roomId)`, passing `start` where `roomId` is expected and vice versa.",
+          "suggestedFix": "Update `src/admin/blocks.ts` to call `isFree(all, roomId, start, end)`."
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This change updates the parameter order of the `isFree` query function to place `roomId` as the first argument after the bookings array, aligning it with other helpers. The call site in `src/bookings/form.ts` was successfully updated, but the call site in `src/admin/blocks.ts` was missed."
+    },
+    {
+      "caseId": "case-10",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 3707,
+      "promptTokens": 1857,
+      "totalTokens": 1948,
+      "context": [
+        "definition src/db/pool.ts pool",
+        "definition src/http/asyncRoute.ts asyncRoute",
+        "definition src/http/auth.ts currentUser",
+        "definition src/http/auth.ts User",
+        "definition src/http/auth.ts users"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 0,
+      "summary": "This change updates the assets listing endpoint to accept query parameters for sorting by specific columns and directions, falling back to a default sorting column. While the column is mapped via a whitelist, the sort direction is injected directly into the SQL string."
+    },
+    {
+      "caseId": "case-11",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 3226,
+      "promptTokens": 1444,
+      "totalTokens": 1654,
+      "context": [
+        "definition src/messages/storage.ts Attachment",
+        "definition src/messages/storage.ts Storage"
+      ],
+      "findings": [
+        {
+          "file": "src/messages/attachments.ts",
+          "line": 8,
+          "category": "swallowed-error",
+          "severity": "high",
+          "explanation": "Promise.allSettled never rejects, so any upload failures are ignored. Furthermore, line 9 proceeds to return all keys even if their uploads failed, causing dangling references to non-existent storage objects.",
+          "suggestedFix": "await Promise.all(uploads.map(({ key, content }) => storage.upload(key, content)));"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "The change refactors attachment uploads to execute in parallel using Promise.allSettled instead of sequentially. However, using allSettled causes the function to return generated keys even if the corresponding uploads fail, and it ignores upload errors completely."
+    },
+    {
+      "caseId": "case-12",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 6014,
+      "promptTokens": 1543,
+      "totalTokens": 1800,
+      "context": [
+        "definition src/reports/types.ts Account",
+        "definition src/reports/types.ts ReportLine",
+        "definition src/reports/types.ts StorageApi"
+      ],
+      "findings": [
+        {
+          "file": "src/reports/usage.ts",
+          "line": 5,
+          "category": "race-condition",
+          "severity": "high",
+          "explanation": "accounts.forEach uses an async callback function, but Array.forEach does not wait for promises to resolve. As a result, usageReport proceeds to map and sort the report lines using an empty 'current' map before any API calls finish.",
+          "suggestedFix": "Use Promise.all with map instead of forEach: await Promise.all(accounts.map(async (account) => { const { bytes } = await storage.usage(account.id); current.set(account.id, bytes); }));"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "The pull request updates the monthly usage report to fetch live storage metrics via the storage API instead of relying on a pre-fetched snapshot. However, it introduces an asynchronous callback inside Array.forEach, leading to a race condition where the report mapping executes before any storage requests complete."
+    },
+    {
+      "caseId": "case-13",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 6589,
+      "promptTokens": 1686,
+      "totalTokens": 1780,
+      "context": [
+        "definition src/http/errors.ts HttpError",
+        "definition src/versions/compare.ts compareVersions",
+        "definition src/versions/compare.ts parts"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This pull request adds a new express middleware 'requireSupportedClient' that checks the 'x-app-version' header and rejects clients running versions older than '4.2.0' with a 426 Upgrade Required error. Overall, the implementation is clean and correctly structured."
+    },
+    {
+      "caseId": "case-14",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 2159,
+      "promptTokens": 1633,
+      "totalTokens": 1869,
+      "context": [
+        "definition src/ops/paths.ts CURRENT_DUMP",
+        "definition src/ops/paths.ts DUMP_DIR",
+        "definition src/ops/run.ts run",
+        "definition src/ops/run.ts RunResult"
+      ],
+      "findings": [
+        {
+          "file": "src/ops/dump.ts",
+          "line": 8,
+          "category": "swallowed-error",
+          "severity": "high",
+          "explanation": "The code does not check the 'code' property returned by the 'run' function for pg_dump. If the dump fails, it still proceeds to rename the pending file over the current dump.",
+          "suggestedFix": "const result = await run('pg_dump', ['--format=custom', `--file=${pending}`]); if (result.code !== 0) throw new Error(`pg_dump failed: ${result.stderr}`);"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "The pull request introduces a database dumping routine that writes to a temporary file before renaming it to the final destination. However, it fails to check the return code of the pg_dump process, meaning failed dumps will still overwrite or replace existing backups."
+    },
+    {
+      "caseId": "case-15",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 2139,
+      "promptTokens": 1940,
+      "totalTokens": 2174,
+      "context": [
+        "definition src/http/asyncRoute.ts asyncRoute",
+        "definition src/http/auth.ts requireRole",
+        "definition src/sales/queries.ts salesByRegion",
+        "definition src/sales/regions.ts REGIONS",
+        "definition src/http/auth.ts User",
+        "definition src/http/auth.ts currentUser",
+        "definition src/sales/queries.ts SalesTotal"
+      ],
+      "findings": [
+        {
+          "file": "src/sales/routes.ts",
+          "line": 13,
+          "category": "sql-injection",
+          "severity": "high",
+          "explanation": "The region parameter from `req.query.region` is taken directly without validation or parameterization and passed into `salesByRegion`, which concatenates it directly into a SQL query string inside `src/sales/queries.ts`. An attacker can exploit this via SQL injection.",
+          "suggestedFix": "const requested = typeof req.query.region === 'string' && REGIONS.includes(req.query.region as any) ? [req.query.region] : REGIONS;"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "The change adds support for filtering the sales summary endpoint by a single region via the `?region=` query parameter. If no region is specified, it defaults to querying all regions as before."
+    },
+    {
+      "caseId": "case-16",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 6704,
+      "promptTokens": 1714,
+      "totalTokens": 1950,
+      "context": [
+        "definition src/audit/log.ts recordAudit",
+        "definition src/db/transaction.ts inTransaction",
+        "definition src/audit/log.ts AuditEntry"
+      ],
+      "findings": [
+        {
+          "file": "src/billing/plans.ts",
+          "line": 10,
+          "category": "missing-await",
+          "severity": "medium",
+          "explanation": "recordAudit is an asynchronous function that returns a Promise, but it is called without `await` inside the transaction block. This can lead to unhandled promise rejections or the transaction closing before the audit query completes.",
+          "suggestedFix": "await recordAudit(tx, { actorId, action: `plan.${plan}`, subjectId: accountId });"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This change adds an actorId parameter to the changePlan function and attempts to record an audit log entry inside the database transaction. However, it fails to await the asynchronous recordAudit function call, causing the promise to be dropped and potentially leading to unhandled rejections or incomplete auditing if the transaction commits or fails asynchronously."
+    },
+    {
+      "caseId": "case-17",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 5753,
+      "promptTokens": 1347,
+      "totalTokens": 1440,
+      "context": [
+        "definition src/stays/types.ts Stay"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 0,
+      "summary": "This pull request adds a new function 'housekeepingDays' to calculate all calendar days a guest is present in the hotel, including arrival and departure days. The overall change is implemented correctly using UTC midnight parsing and daily offsets."
+    },
+    {
+      "caseId": "case-19",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 5886,
+      "promptTokens": 1773,
+      "totalTokens": 1996,
+      "context": [
+        "definition src/mail/mailer.ts Mailer",
+        "definition src/users/repository.ts findByEmail",
+        "definition src/users/tokens.ts issueToken",
+        "definition src/users/repository.ts User"
+      ],
+      "findings": [
+        {
+          "file": "src/users/passwordReset.ts",
+          "line": 9,
+          "category": "null-access",
+          "severity": "high",
+          "explanation": "findByEmail returns undefined if no user is found with the provided email (as seen in src/users/repository.ts). Accessing user.id when user is undefined will throw a TypeError, and it also leaks whether an email is registered by behaving differently or failing.",
+          "suggestedFix": "if (!user) { return; } // Avoid leaking existence or throwing"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "The pull request adds a new function requestPasswordReset to handle sending password reset links to users via email. However, it fails to handle the case where no user is found with the given email, leading to a null-access error."
+    },
+    {
+      "caseId": "case-22",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 4843,
+      "promptTokens": 1599,
+      "totalTokens": 1936,
+      "context": [
+        "definition src/db/pool.ts pool",
+        "definition src/seats/types.ts ClaimResult"
+      ],
+      "findings": [
+        {
+          "file": "src/seats/claim.ts",
+          "line": 20,
+          "category": "resource-leak",
+          "severity": "high",
+          "explanation": "When the plan is full, the function returns early without releasing the advisory lock or releasing the client back to the pool, leading to connection exhaustion and a held session lock.",
+          "suggestedFix": "try { ... } finally { await client.query('SELECT pg_advisory_unlock(hashtext($1))', [accountId]).catch(() => {}); client.release(); }"
+        },
+        {
+          "file": "src/seats/claim.ts",
+          "line": 22,
+          "category": "resource-leak",
+          "severity": "high",
+          "explanation": "If the INSERT query throws an error, the advisory lock is never released and the client is never released back to the pool, causing a resource leak.",
+          "suggestedFix": "Wrap the logic in a try/finally block to ensure client.release() and pg_advisory_unlock are always executed."
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This change adds a session-level advisory lock using a dedicated database connection to prevent race conditions when claiming seats concurrently. However, the function has resource leak and correctness issues when returning early or when exceptions occur during the transaction."
+    },
+    {
+      "caseId": "case-23",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 3604,
+      "promptTokens": 1453,
+      "totalTokens": 1683,
+      "context": [
+        "definition src/posts/types.ts Post",
+        "definition src/posts/types.ts Viewer"
+      ],
+      "findings": [
+        {
+          "file": "src/posts/visibility.ts",
+          "line": 6,
+          "category": "wrong-condition",
+          "severity": "high",
+          "explanation": "The original code checked if post.audience === 'public' and returned true, falling through to check followers if not. The new logic checks if post.audience !== 'followers' and immediately returns true, which incorrectly allows any audience value other than 'followers' (including potential future values or invalid values) to bypass publication and follower checks.",
+          "suggestedFix": "if (post.audience === 'public') return true;"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 1,
+      "summary": "This pull request refactors the post visibility check function to flatten nested conditions into early returns. However, the refactored logic incorrectly treats audiences other than 'public' and 'followers' as visible, and fails to correctly restrict non-public posts."
+    },
+    {
+      "caseId": "case-24",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 5811,
+      "promptTokens": 1544,
+      "totalTokens": 1624,
+      "context": [
+        "definition src/files/readLines.ts readLines",
+        "definition src/audit/events.ts parseEvent",
+        "definition src/audit/events.ts AuditEvent"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 0,
+      "summary": "This change adds a function to count audit events per user by streaming the log file line by line and parsing each entry. The implementation correctly handles asynchronous line iteration and aggregates the counts."
+    },
+    {
+      "caseId": "case-25",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 6181,
+      "promptTokens": 1320,
+      "totalTokens": 1413,
+      "context": [
+        "definition src/events/bus.ts publish",
+        "definition src/events/bus.ts emitter"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This change renames an event published by `orderPaid` from 'order.payment' to 'order.paid' to ensure consistency with past-tense naming conventions across the order lifecycle events. Overall, it is a clean refactoring of the event string name."
+    },
+    {
+      "caseId": "case-27",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 3476,
+      "promptTokens": 2152,
+      "totalTokens": 2315,
+      "context": [
+        "definition src/http/asyncRoute.ts asyncRoute",
+        "definition src/http/auth.ts currentUser",
+        "definition src/http/auth.ts requireRole",
+        "definition src/subscriptions/repository.ts endSubscription",
+        "definition src/subscriptions/repository.ts getSubscription",
+        "definition src/http/auth.ts User",
+        "definition src/http/auth.ts users",
+        "definition src/subscriptions/repository.ts Subscription"
+      ],
+      "findings": [
+        {
+          "file": "src/subscriptions/routes.ts",
+          "line": 18,
+          "category": "missing-authorization",
+          "severity": "high",
+          "explanation": "The PR description states that customers can cancel themselves, but the route requires the 'admin' role instead of allowing regular users or account members.",
+          "suggestedFix": "requireRole('member')"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 1,
+      "summary": "This pull request adds an endpoint to cancel a subscription at the end of the current period. Overall the implementation is clean, but it uses the wrong authorization check."
+    },
+    {
+      "caseId": "case-28",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 2400,
+      "promptTokens": 1517,
+      "totalTokens": 1602,
+      "context": [
+        "definition src/lib/range.ts range",
+        "definition src/venues/types.ts Seat",
+        "definition src/venues/types.ts SeatRow"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This change updates the `seatsForRow` function to automatically generate seat labels and numbers based on the row definition's seatCount rather than accepting an explicit list of labels. Overall, the implementation is clean and simplifies venue seat generation."
+    },
+    {
+      "caseId": "case-30",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 4602,
+      "promptTokens": 1653,
+      "totalTokens": 1728,
+      "context": [
+        "definition src/db/transaction.ts inTransaction"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This pull request adds a new transfer function to allow users to send wallet credit to another wallet within a transaction. The code validates the amount and ensures the sender has sufficient balance before performing the update."
+    },
+    {
+      "caseId": "case-31",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 6814,
+      "promptTokens": 2154,
+      "totalTokens": 2390,
+      "context": [
+        "definition src/db/select.ts SelectQuery",
+        "definition src/http/asyncRoute.ts asyncRoute",
+        "definition src/http/errors.ts HttpError",
+        "definition src/db/select.ts Filter"
+      ],
+      "findings": [
+        {
+          "file": "src/products/routes.ts",
+          "line": 18,
+          "category": "sql-injection",
+          "severity": "high",
+          "explanation": "In src/db/select.ts, the 'in' filter operation maps values directly into the query string as literal values (`${filter.value.map((v) => `'${v}'`).join(', ')}`) rather than using parameterized query placeholders, allowing SQL injection via the sku query parameters.",
+          "suggestedFix": "Update SelectQuery or use parameterized queries to properly escape the input values for the IN clause."
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This change adds a new GET endpoint to retrieve multiple products by their SKUs using query parameters. Overall the implementation is clean, but it introduces a SQL injection vulnerability by directly interpolating array values into the SQL IN clause string without using parameterized queries."
+    },
+    {
+      "caseId": "case-33",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 5495,
+      "promptTokens": 1827,
+      "totalTokens": 2035,
+      "context": [
+        "definition src/http/auth.ts currentUser",
+        "definition src/imports/events.ts importEvents",
+        "definition src/imports/events.ts Progress",
+        "definition src/http/auth.ts User",
+        "definition src/http/auth.ts users"
+      ],
+      "findings": [
+        {
+          "file": "src/imports/routes.ts",
+          "line": 23,
+          "category": "resource-leak",
+          "severity": "medium",
+          "explanation": "The listener added to importEvents on line 20 is never removed when the client closes the connection (req.on('close', ...)), causing a memory and listener leak over time.",
+          "suggestedFix": "req.on('close', () => { clearInterval(keepAlive); importEvents.off('progress', onProgress); });"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This change replaces polling with a Server-Sent Events endpoint to stream import progress to the browser, including a keep-alive interval. However, it introduces a resource leak by failing to remove the event listener when the client connection closes."
+    },
+    {
+      "caseId": "case-34",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 7037,
+      "promptTokens": 1797,
+      "totalTokens": 2008,
+      "context": [
+        "definition src/logger.ts logger",
+        "definition src/rates/types.ts Rates",
+        "definition src/rates/types.ts RatesProvider",
+        "definition src/rates/types.ts RatesStore",
+        "definition src/logger.ts Fields",
+        "definition src/logger.ts write"
+      ],
+      "findings": [
+        {
+          "file": "src/rates/service.ts",
+          "line": 12,
+          "category": "missing-await",
+          "severity": "high",
+          "explanation": "The call to `this.provider.latest(base)` returns a Promise, but it is not awaited. Therefore, an asynchronous failure from the provider will result in an unhandled promise rejection rather than being caught by the try/catch block.",
+          "suggestedFix": "return await this.provider.latest(base);"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This pull request adds fallback behavior to RatesService.current when the rates provider fails, catching errors and retrieving the last known rates from a store. However, it fails to await the asynchronous provider call inside the try block, resulting in unhandled promise rejections instead of catching the error."
+    },
+    {
+      "caseId": "case-36",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 1594,
+      "promptTokens": 2011,
+      "totalTokens": 2091,
+      "context": [
+        "definition src/db/pool.ts pool",
+        "definition src/http/asyncRoute.ts asyncRoute",
+        "definition src/http/auth.ts currentUser",
+        "definition src/http/errors.ts HttpError",
+        "definition src/documents/storage.ts FileStorage",
+        "definition src/http/auth.ts User",
+        "definition src/http/auth.ts users"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This change adds a new download endpoint to the documents router that redirects authenticated users to a signed URL for a document's storage key. The implementation looks clean and correctly integrates with the file storage and database abstractions."
+    },
+    {
+      "caseId": "case-37",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 4990,
+      "promptTokens": 1772,
+      "totalTokens": 2004,
+      "context": [
+        "definition src/backup/bucket.ts Bucket",
+        "definition src/logger.ts logger",
+        "definition src/backup/bucket.ts Snapshot",
+        "definition src/logger.ts Fields",
+        "definition src/logger.ts write"
+      ],
+      "findings": [
+        {
+          "file": "src/backup/run.ts",
+          "line": 16,
+          "category": "off-by-one",
+          "severity": "medium",
+          "explanation": "Array.prototype.slice(keep - 1) keeps `keep - 1` elements instead of `keep` elements because slice is inclusive of the start index. To keep `keep` snapshots, it should slice from index `keep` (i.e., `newestFirst.slice(keep)`).",
+          "suggestedFix": "const expired = newestFirst.slice(keep);"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "The pull request adds a pruneSnapshots function to clean up old snapshots from a bucket, keeping only the specified number of newest snapshots. Overall, the logic is clean, but there is an off-by-one error when slicing the array to determine which snapshots to expire."
+    },
+    {
+      "caseId": "case-38",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 5974,
+      "promptTokens": 1962,
+      "totalTokens": 2065,
+      "context": [
+        "definition src/trips/geo.ts metresBetween",
+        "definition src/trips/geo.ts Point",
+        "definition src/trips/geo.ts EARTH_RADIUS_M",
+        "definition src/trips/geo.ts radians"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 0,
+      "summary": "This pull request changes tripDistance to return distances in whole metres instead of kilometres as floats. Callers such as fareCents and tripSummary have been updated to divide the result by 1000 to convert back to kilometres for their calculations and formatting."
+    },
+    {
+      "caseId": "case-42",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 3872,
+      "promptTokens": 1298,
+      "totalTokens": 1501,
+      "context": [
+        "definition src/coupons/types.ts Coupon"
+      ],
+      "findings": [
+        {
+          "file": "src/coupons/list.ts",
+          "line": 9,
+          "category": "wrong-condition",
+          "severity": "high",
+          "explanation": "The condition uses <= to check if expiresAt is less than or equal to now, which selects coupons that have already expired. It should use >= to keep coupons that expire in the future.",
+          "suggestedFix": "(coupon) => coupon.usesLeft > 0 && coupon.expiresAt.getTime() >= now.getTime(),"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This change introduces an activeCoupons utility function to filter and sort available coupons. However, the condition checking expiration uses the wrong comparison operator, filtering for expired coupons instead of unexpired ones."
+    },
+    {
+      "caseId": "case-43",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 5850,
+      "promptTokens": 1677,
+      "totalTokens": 1911,
+      "context": [
+        "definition src/db/pool.ts pool",
+        "definition src/http/asyncRoute.ts asyncRoute",
+        "definition src/http/auth.ts currentUser",
+        "definition src/http/auth.ts User",
+        "definition src/http/auth.ts users"
+      ],
+      "findings": [
+        {
+          "file": "src/tickets/routes.ts",
+          "line": 18,
+          "category": "sql-injection",
+          "severity": "high",
+          "explanation": "The user-supplied `sort` query parameter is interpolated directly into the SQL string without validation against an allowed list of column names, allowing attackers to inject arbitrary SQL statements.",
+          "suggestedFix": "const allowedSorts = ['id', 'subject', 'status', 'priority', 'created_at'];\nconst sort = allowedSorts.includes(req.query.sort as string) ? req.query.sort : 'created_at';"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This pull request adds sorting capabilities to the ticket list endpoint by accepting query parameters for the sort column and direction. However, directly interpolating the `sort` parameter into the SQL query introduces a critical SQL injection vulnerability."
+    },
+    {
+      "caseId": "case-47",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 5501,
+      "promptTokens": 1966,
+      "totalTokens": 2048,
+      "context": [
+        "definition src/http/asyncRoute.ts asyncRoute",
+        "definition src/http/auth.ts currentUser",
+        "definition src/http/errors.ts HttpError",
+        "definition src/projects/service.ts ProjectService",
+        "definition src/http/auth.ts User",
+        "definition src/http/auth.ts users",
+        "definition src/projects/service.ts ProjectStore"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This pull request adds an API route to archive projects via a POST request at /projects/:id/archive. The implementation correctly utilizes the asynchronous route wrapper and returns a 204 No Content status upon success."
+    },
+    {
+      "caseId": "case-48",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 3177,
+      "promptTokens": 1696,
+      "totalTokens": 1899,
+      "context": [
+        "definition src/files/workspace.ts createWorkspace",
+        "definition src/files/zip.ts Zipper",
+        "definition src/reports/render.ts renderReport",
+        "definition src/reports/render.ts Report",
+        "definition src/files/workspace.ts Workspace"
+      ],
+      "findings": [
+        {
+          "file": "src/reports/bundle.ts",
+          "line": 10,
+          "category": "resource-leak",
+          "severity": "medium",
+          "explanation": "The temporary workspace created by createWorkspace() is never disposed of using workspace.dispose(), leaving temporary files on disk on every bundle operation.",
+          "suggestedFix": "try { return await zipper.directory(workspace.path); } finally { await workspace.dispose(); }"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This change adds a function to bundle multiple reports into a single zip archive by writing them to a temporary workspace and calling a zipper utility. Overall, the implementation is clean and concise, but it leaks the temporary workspace directory because dispose is never called."
+    },
+    {
+      "caseId": "case-49",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 2205,
+      "promptTokens": 1728,
+      "totalTokens": 1807,
+      "context": [
+        "definition src/cache/ttlCache.ts TtlCache"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 0,
+      "summary": "This change adds in-memory caching with a ten-minute TTL to the publicProfile method in ProfileService to reduce database load. Overall, the implementation is clean and properly utilizes a TTL cache."
+    },
+    {
+      "caseId": "case-50",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 5702,
+      "promptTokens": 1514,
+      "totalTokens": 1583,
+      "context": [
+        "definition src/db/pool.ts pool"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 0,
+      "summary": "This change adds username validation and claiming logic, ensuring usernames are unique and case-insensitive. Overall, the implementation is clean and properly handles database unique violation errors."
+    },
+    {
+      "caseId": "case-52",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 3811,
+      "promptTokens": 1584,
+      "totalTokens": 1830,
+      "context": [
+        "definition src/shipping/types.ts Label",
+        "definition src/shipping/types.ts LabelRequest"
+      ],
+      "findings": [
+        {
+          "file": "src/shipping/labels.ts",
+          "line": 28,
+          "category": "wrong-condition",
+          "severity": "medium",
+          "explanation": "The condition uses `err.status >= 500 && err.status === 429`, which is impossible to satisfy simultaneously since a status cannot be both >= 500 and equal to 429. As a result, 429 Too Many Requests errors will not be retried.",
+          "suggestedFix": "const overloaded = err instanceof CarrierError && (err.status >= 500 || err.status === 429);"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This change adds a retry wrapper function around label creation to handle temporary carrier overloads (5xx errors and 429 status codes). However, the boolean condition determining whether an error should trigger a retry contains a logical bug that prevents it from ever matching 429 errors."
+    }
+  ]
+}

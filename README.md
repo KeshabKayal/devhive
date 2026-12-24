@@ -151,6 +151,10 @@ npm run build
 
 CI runs all of the above on every push and PR, with a Postgres service container.
 
+### Review quality
+
+`npm run eval` measures the code reviewer on 52 synthetic pull requests with a deterministic scorer. On the held-out set it catches 53% of the planted bugs from the diff alone and 71% with `REVIEW_CONTEXT=on`, which adds related code from outside the diff but also raises more false alarms. Method, full results and limits: **[eval/README.md](eval/README.md)**.
+
 ## Deployment
 
 API as a Docker image on Azure App Service, built, pushed to ghcr.io and deployed by GitHub Actions on every push to `main`. Dashboard on Vercel (`apps/frontend/vercel.json`), database on Supabase. The step-by-step checklist, with every value and which dashboard it goes in, is in **[docs/deployment.md](docs/deployment.md)**.
@@ -185,12 +189,14 @@ apps/
       db/                  pool (TLS), forward-only migrations
       ai/                  Gemini client (timeout, backoff, metrics), prompt fencing
       agents/pathGuard.ts  write-path allowlist
+      review/context.ts    related code from outside the diff, for reviews
       agents.ts            the three agents
       ws.ts                origin-checked, redacting WebSocket hub
     test/                  vitest unit tests + Postgres integration tests
   frontend/                React 19 + Vite dashboard
 packages/
   shared/                  Types shared by API and dashboard (jobs, WebSocket protocol)
+eval/                      Code-review evaluation: fixtures, scorer, runner, results
 docs/deployment.md         Deployment checklist
 Dockerfile                 API image (multi-stage, non-root)
 .github/workflows/ci.yml   CI/CD: checks → image → Azure deploy
@@ -199,7 +205,6 @@ Dockerfile                 API image (multi-stage, non-root)
 ## Future work
 
 - **GitHub App instead of a PAT.** Per-installation, short-lived tokens and multi-repo/multi-tenant support. Permissions: Contents (R/W), Issues (R/W), Pull requests (R/W), Metadata (R). Events: Issues, Pull request. Webhook URL: `https://<api>/api/webhooks/github` with the app's webhook secret. Requires `@octokit/auth-app` and replacing the per-repo webhook registration with the app's single webhook.
-- **Evaluation harness.** A fixed set of issues and PRs with expected outcomes, to compare prompts and models on quality, cost and latency. Per-call tokens and latency are already recorded in `devhive.llm_calls`.
 - **Repository context retrieval.** Feed relevant existing files to the auto-PR agent instead of only the issue text.
 - **Inline review suggestions.** Post line-level review comments and `suggestion` blocks instead of a single summary.
 - **Metrics dashboard.** Cost per job (token pricing per model), success rate, p50/p95 latency.
