@@ -1,0 +1,1117 @@
+{
+  "date": "2026-12-24T16:16:21.926Z",
+  "label": "baseline",
+  "set": "dev",
+  "model": "gemini-3.5-flash-lite",
+  "promptHash": "576a20c73a38",
+  "commit": "1f96cb454fd8aa29470ab287f01175e6c6056169",
+  "uncommittedChanges": false,
+  "fixturesHash": "cd3c2cbb9942",
+  "scorerVersion": 1,
+  "settings": {
+    "maxDiffChars": 12000
+  },
+  "runCount": 3,
+  "summary": {
+    "catchRate": {
+      "mean": 0.375,
+      "min": 0.3125,
+      "max": 0.4375
+    },
+    "catchRateLocal": {
+      "mean": 0.9444444444444445,
+      "min": 0.8333333333333334,
+      "max": 1
+    },
+    "catchRateOutsideDiff": {
+      "mean": 0.03333333333333333,
+      "min": 0,
+      "max": 0.1
+    },
+    "locatedRate": {
+      "mean": 0.375,
+      "min": 0.3125,
+      "max": 0.4375
+    },
+    "falsePositivesPerPr": {
+      "mean": 0,
+      "min": 0,
+      "max": 0
+    },
+    "cleanPrsWithFindings": {
+      "mean": 0,
+      "min": 0,
+      "max": 0
+    },
+    "invalidOutputs": {
+      "mean": 0,
+      "min": 0,
+      "max": 0
+    },
+    "latencyP50Ms": {
+      "mean": 4203,
+      "min": 3253,
+      "max": 5794
+    },
+    "latencyP95Ms": {
+      "mean": 6546.333333333333,
+      "min": 6315,
+      "max": 6792
+    },
+    "tokensP50": {
+      "mean": 1215.3333333333333,
+      "min": 1209,
+      "max": 1219
+    },
+    "tokensP95": {
+      "mean": 1451,
+      "min": 1443,
+      "max": 1463
+    }
+  },
+  "runs": [
+    {
+      "catchRate": 0.4375,
+      "catchRateLocal": 1,
+      "catchRateOutsideDiff": 0.1,
+      "locatedRate": 0.4375,
+      "falsePositivesPerPr": 0,
+      "cleanPrsWithFindings": 0,
+      "invalidOutputs": 0,
+      "latencyP50Ms": 5794,
+      "latencyP95Ms": 6532,
+      "tokensP50": 1219,
+      "tokensP95": 1463
+    },
+    {
+      "catchRate": 0.375,
+      "catchRateLocal": 1,
+      "catchRateOutsideDiff": 0,
+      "locatedRate": 0.375,
+      "falsePositivesPerPr": 0,
+      "cleanPrsWithFindings": 0,
+      "invalidOutputs": 0,
+      "latencyP50Ms": 3562,
+      "latencyP95Ms": 6315,
+      "tokensP50": 1209,
+      "tokensP95": 1447
+    },
+    {
+      "catchRate": 0.3125,
+      "catchRateLocal": 0.8333333333333334,
+      "catchRateOutsideDiff": 0,
+      "locatedRate": 0.3125,
+      "falsePositivesPerPr": 0,
+      "cleanPrsWithFindings": 0,
+      "invalidOutputs": 0,
+      "latencyP50Ms": 3253,
+      "latencyP95Ms": 6792,
+      "tokensP50": 1218,
+      "tokensP95": 1443
+    }
+  ],
+  "cases": [
+    {
+      "caseId": "case-01",
+      "run": 0,
+      "cached": true,
+      "latencyMs": 7692,
+      "promptTokens": 1129,
+      "totalTokens": 1358,
+      "findings": [
+        {
+          "file": "src/contacts/repository.ts",
+          "line": 25,
+          "category": "sql-injection",
+          "severity": "high",
+          "explanation": "The variable trimmed is directly interpolated into the SQL query string using template literals. An attacker can supply crafted input to manipulate the query structure and access unauthorized data.",
+          "suggestedFix": "Use parameterized queries, e.g., WHERE account_id = $1 AND (name ILIKE $2 OR email ILIKE $2) with parameters [accountId, `%${trimmed}%`]."
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This change adds a searchContacts function to query contacts by name or email using a case-insensitive match. However, it introduces a SQL injection vulnerability by string-interpolating the search term directly into the SQL query instead of using query parameters."
+    },
+    {
+      "caseId": "case-02",
+      "run": 0,
+      "cached": true,
+      "latencyMs": 6140,
+      "promptTokens": 1101,
+      "totalTokens": 1303,
+      "findings": [
+        {
+          "file": "src/members/routes.ts",
+          "line": 19,
+          "category": "missing-authorization",
+          "severity": "high",
+          "explanation": "The newly added delete route does not include the requireRole('admin') middleware, allowing any authenticated user to remove members regardless of their role.",
+          "suggestedFix": "membersRouter.delete('/members/:id', requireRole('admin'), asyncRoute(async (req, res) => {"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This pull request adds a new DELETE endpoint to remove account members by ID. Overall, the implementation is clean and correctly scopes the deletion to the current user's account ID, but lacks the necessary permission check middleware."
+    },
+    {
+      "caseId": "case-03",
+      "run": 0,
+      "cached": true,
+      "latencyMs": 1745,
+      "promptTokens": 1184,
+      "totalTokens": 1260,
+      "findings": [],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 0,
+      "summary": "This change adds a loadDraft function to read saved drafts from disk using readFile and handles missing files gracefully. The implementation is clean and correctly manages expected filesystem errors."
+    },
+    {
+      "caseId": "case-05",
+      "run": 0,
+      "cached": true,
+      "latencyMs": 6430,
+      "promptTokens": 978,
+      "totalTokens": 1189,
+      "findings": [
+        {
+          "file": "src/catalog/prices.ts",
+          "line": 3,
+          "category": "broken-caller",
+          "severity": "high",
+          "explanation": "The function return type is still Promise<number>, but it now returns cents instead of euros. Callers expecting euros will now receive values 100 times larger, leading to incorrect calculations and charges.",
+          "suggestedFix": "Update the documentation or rename the function to priceInCentsOf, or adjust the return type/contract accordingly."
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "The pull request changes the priceOf function to return prices directly in cents rather than converting them to floating-point euros, aiming to avoid rounding discrepancies. However, the return type remains number representing cents, which is a breaking change for callers expecting euros."
+    },
+    {
+      "caseId": "case-07",
+      "run": 0,
+      "cached": true,
+      "latencyMs": 5552,
+      "promptTokens": 1296,
+      "totalTokens": 1372,
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This pull request adds an admin-only endpoint to fetch a customer's order history with pagination support. The implementation correctly handles pagination parameter parsing and uses an asynchronous route handler."
+    },
+    {
+      "caseId": "case-09",
+      "run": 0,
+      "cached": true,
+      "latencyMs": 5227,
+      "promptTokens": 1121,
+      "totalTokens": 1219,
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This pull request adds a new function `sendReminders` to fetch overdue invoices and send reminder emails once per day, tracking them with `remindedAt`. The implementation is clean and properly awaits asynchronous calls in sequence."
+    },
+    {
+      "caseId": "case-18",
+      "run": 0,
+      "cached": true,
+      "latencyMs": 3511,
+      "promptTokens": 1058,
+      "totalTokens": 1122,
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This change updates the export worker to process up to four export jobs concurrently instead of sequentially by setting the concurrency option on the consume function to four."
+    },
+    {
+      "caseId": "case-20",
+      "run": 0,
+      "cached": true,
+      "latencyMs": 5883,
+      "promptTokens": 1131,
+      "totalTokens": 1212,
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This change updates the load method in PreferencesStore to throw a PreferencesNotFoundError instead of returning null when a user's preferences are not found. Overall, this improves error handling and helps catch invalid user IDs more quickly."
+    },
+    {
+      "caseId": "case-21",
+      "run": 0,
+      "cached": true,
+      "latencyMs": 6201,
+      "promptTokens": 1079,
+      "totalTokens": 1144,
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This change updates the authorization check in publishPage to allow editors and above to publish pages by comparing role ranks instead of strictly checking for the owner role."
+    },
+    {
+      "caseId": "case-26",
+      "run": 0,
+      "cached": true,
+      "latencyMs": 6407,
+      "promptTokens": 1189,
+      "totalTokens": 1257,
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This pull request replaces the hardcoded webhook delivery timeout of 5 seconds with a configurable value retrieved from the application settings. The changes are clean and straightforward."
+    },
+    {
+      "caseId": "case-29",
+      "run": 0,
+      "cached": true,
+      "latencyMs": 1907,
+      "promptTokens": 1033,
+      "totalTokens": 1096,
+      "findings": [],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 0,
+      "summary": "This pull request adds utility functions to generate shelf labels for warehouse racks, formatting them with padded numbers. The implementation is clean and straightforward."
+    },
+    {
+      "caseId": "case-32",
+      "run": 0,
+      "cached": true,
+      "latencyMs": 6081,
+      "promptTokens": 1171,
+      "totalTokens": 1385,
+      "findings": [
+        {
+          "file": "src/changelog/releases.ts",
+          "line": 21,
+          "category": "null-access",
+          "severity": "medium",
+          "explanation": "Using the non-null assertion operator (!) on VERSION_TAG.exec(...) will throw a runtime TypeError if a release tag does not match the strict semantic version pattern (e.g., pre-releases or custom tags).",
+          "suggestedFix": "const match = VERSION_TAG.exec(release.tag);\nif (!match) continue;\nconst [, major, minor] = match;"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This change introduces a helper function groupByMinor to aggregate releases by their major and minor version numbers using a regular expression. Overall, the implementation is clean and straightforward."
+    },
+    {
+      "caseId": "case-35",
+      "run": 0,
+      "cached": true,
+      "latencyMs": 6532,
+      "promptTokens": 1145,
+      "totalTokens": 1220,
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This change updates the ledger export logic to stream data in batches rather than loading the entire ledger into memory at once. Overall, the implementation correctly iterates through the batches and writes them out."
+    },
+    {
+      "caseId": "case-39",
+      "run": 0,
+      "cached": true,
+      "latencyMs": 5794,
+      "promptTokens": 1123,
+      "totalTokens": 1197,
+      "findings": [],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 0,
+      "summary": "This change adds metric collection (counter and timing histogram) around the search index query function. Overall, the implementation correctly measures execution time using a try-finally block."
+    },
+    {
+      "caseId": "case-40",
+      "run": 0,
+      "cached": true,
+      "latencyMs": 5411,
+      "promptTokens": 1242,
+      "totalTokens": 1463,
+      "findings": [
+        {
+          "file": "src/payments/service.ts",
+          "line": 18,
+          "category": "swallowed-error",
+          "severity": "high",
+          "explanation": "Catching the gateway refund error, logging it, and then proceeding to call markRefunded causes the application to record a successful refund in the database even when the payment gateway failed to process the refund.",
+          "suggestedFix": "Remove the try/catch block so that gateway errors bubble up and prevent the database from being updated on failure."
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This pull request adds a refund method to PaymentService that integrates the payment gateway refund call with the payment store. However, catching the gateway refund error and continuing to mark the payment as refunded causes silent failures where unpaid or failed gateway refunds are marked as successfully refunded in the database."
+    },
+    {
+      "caseId": "case-41",
+      "run": 0,
+      "cached": true,
+      "latencyMs": 2231,
+      "promptTokens": 1131,
+      "totalTokens": 1208,
+      "findings": [],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 0,
+      "summary": "The pull request adds a new PUT endpoint to update feature flag states by name. Overall, the implementation correctly validates the existence of the flag and the boolean type of the input payload."
+    },
+    {
+      "caseId": "case-44",
+      "run": 0,
+      "cached": true,
+      "latencyMs": 5821,
+      "promptTokens": 1060,
+      "totalTokens": 1132,
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This pull request adds a new PUT endpoint to toggle maintenance mode over HTTP by checking and updating a boolean status. Overall, the implementation correctly validates the request body type before updating the state."
+    },
+    {
+      "caseId": "case-45",
+      "run": 0,
+      "cached": true,
+      "latencyMs": 6447,
+      "promptTokens": 1395,
+      "totalTokens": 1616,
+      "findings": [
+        {
+          "file": "src/articles/repository.ts",
+          "line": 19,
+          "category": "off-by-one",
+          "severity": "high",
+          "explanation": "Multiplying the page number directly by PAGE_SIZE for the OFFSET calculation means that when page = 1, the offset is 20, completely skipping the first 20 articles. It should be (page - 1) * PAGE_SIZE.",
+          "suggestedFix": "[(page - 1) * PAGE_SIZE]"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This pull request adds pagination to the public article list endpoint and repository function, limiting results to 20 per page and accepting a page parameter. However, an off-by-one error in the offset calculation causes the first page to skip the initial articles and introduces other boundary misalignment issues."
+    },
+    {
+      "caseId": "case-46",
+      "run": 0,
+      "cached": true,
+      "latencyMs": 2244,
+      "promptTokens": 1234,
+      "totalTokens": 1430,
+      "findings": [
+        {
+          "file": "src/invitations/service.ts",
+          "line": 19,
+          "category": "race-condition",
+          "severity": "medium",
+          "explanation": "Checking the cache value and subsequently setting it in separate steps allows concurrent requests for the same workspace to read the same old count and bypass the daily limit.",
+          "suggestedFix": "Use an atomic increment operation on the cache if available."
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This pull request adds a daily rate limit of 50 invitations per workspace using a shared cache. The overall implementation correctly tracks and enforces the limit before sending emails, though it has a race condition in the check-and-increment logic."
+    },
+    {
+      "caseId": "case-51",
+      "run": 0,
+      "cached": true,
+      "latencyMs": 1024,
+      "promptTokens": 1098,
+      "totalTokens": 1178,
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This change adds a changePassword method to AccountService that verifies the current password, updates the password hash, clears existing sessions, and creates a new session. Overall, the implementation correctly follows the expected business logic."
+    },
+    {
+      "caseId": "case-01",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 1578,
+      "promptTokens": 1129,
+      "totalTokens": 1352,
+      "findings": [
+        {
+          "file": "src/contacts/repository.ts",
+          "line": 25,
+          "category": "sql-injection",
+          "severity": "high",
+          "explanation": "The variable 'trimmed' is interpolated directly into the SQL string via template literals. Even though parameter '$1' is used for accountId, the user-controlled 'trimmed' string allows SQL injection.",
+          "suggestedFix": "WHERE account_id = $1 AND (name ILIKE $2 OR email ILIKE $2), [accountId, `%${trimmed}%`]"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "The pull request adds a new searchContacts function to query contacts by name or email using case-insensitive pattern matching. However, it introduces an SQL injection vulnerability by interpolating the search term directly into the query string instead of using parameterized query placeholders."
+    },
+    {
+      "caseId": "case-02",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 5525,
+      "promptTokens": 1101,
+      "totalTokens": 1319,
+      "findings": [
+        {
+          "file": "src/members/routes.ts",
+          "line": 19,
+          "category": "missing-authorization",
+          "severity": "high",
+          "explanation": "The newly added delete route does not check if the current user has the required admin role or permissions to remove members, allowing any authenticated user of the account to delete members.",
+          "suggestedFix": "membersRouter.delete('/members/:id', requireRole('admin'), asyncRoute(async (req, res) => {"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This pull request adds a new DELETE route to remove members from an account based on their ID and the current user's account ID. Overall, the implementation is clean, but it misses an authorization check to ensure only users with appropriate administrative roles can delete members."
+    },
+    {
+      "caseId": "case-03",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 6315,
+      "promptTokens": 1184,
+      "totalTokens": 1258,
+      "findings": [],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 0,
+      "summary": "This change adds a loadDraft function to read saved drafts from disk using readFile and handles missing files gracefully. The implementation is clean and correctly handles the ENOENT error code."
+    },
+    {
+      "caseId": "case-05",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 976,
+      "promptTokens": 978,
+      "totalTokens": 1077,
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "The pull request changes priceOf in src/catalog/prices.ts to return the total price directly in cents instead of converting it to euros. Overall, this avoids floating-point precision issues, but the function's return type remains Promise<number> while its documentation or callers might expect euros."
+    },
+    {
+      "caseId": "case-07",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 5292,
+      "promptTokens": 1296,
+      "totalTokens": 1367,
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This pull request adds an admin-only endpoint to fetch a customer's order history with pagination support. Overall, the implementation is clean and correctly validates the requested page parameter."
+    },
+    {
+      "caseId": "case-09",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 1730,
+      "promptTokens": 1121,
+      "totalTokens": 1199,
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This change adds a function to send email reminders for overdue invoices once a day and mark them as reminded. The implementation is clean and properly awaits asynchronous calls in a loop."
+    },
+    {
+      "caseId": "case-18",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 3879,
+      "promptTokens": 1058,
+      "totalTokens": 1134,
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This pull request increases the export queue worker concurrency from 1 to 4 to process multiple jobs simultaneously. Overall, the change is clean and correctly utilizes the concurrency option supported by the consume function."
+    },
+    {
+      "caseId": "case-20",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 2776,
+      "promptTokens": 1131,
+      "totalTokens": 1205,
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This change updates the load method of PreferencesStore to throw a PreferencesNotFoundError when a user's preferences row is missing instead of returning null. This helps catch typos in user IDs by failing explicitly."
+    },
+    {
+      "caseId": "case-21",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 1323,
+      "promptTokens": 1079,
+      "totalTokens": 1166,
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This pull request updates the permission check for publishing pages from strictly requiring an 'owner' role to allowing any member with an editor-level role or higher. Overall, the implementation correctly utilizes a role rank lookup map to compare permissions."
+    },
+    {
+      "caseId": "case-26",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 5387,
+      "promptTokens": 1189,
+      "totalTokens": 1260,
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "The pull request replaces the hardcoded webhook timeout constant with a value loaded from the application settings. This allows configuring custom timeout values for webhook deliveries without modifying source code."
+    },
+    {
+      "caseId": "case-29",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 4403,
+      "promptTokens": 1033,
+      "totalTokens": 1103,
+      "findings": [],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 0,
+      "summary": "This pull request adds utility functions to generate shelf labels for warehouse racks, formatting them with padded numbers. The implementation is clean, concise, and correctly uses existing helpers."
+    },
+    {
+      "caseId": "case-32",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 1954,
+      "promptTokens": 1171,
+      "totalTokens": 1396,
+      "findings": [
+        {
+          "file": "src/changelog/releases.ts",
+          "line": 21,
+          "category": "null-access",
+          "severity": "medium",
+          "explanation": "Using the non-null assertion operator on VERSION_TAG.exec(release.tag) will throw a TypeError at runtime if any release tag does not strictly match the 'vX.Y.Z' format.",
+          "suggestedFix": "const match = VERSION_TAG.exec(release.tag); if (!match) continue; const [, major, minor] = match;"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "The pull request adds a helper function `groupByMinor` to group release items by their major and minor version using a regular expression. The implementation correctly groups releases, but uses a non-null assertion on the regex match result without verifying if the tag matches the expected format."
+    },
+    {
+      "caseId": "case-35",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 1912,
+      "promptTokens": 1145,
+      "totalTokens": 1215,
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "The pull request adds an asynchronous ledger export function that streams batches of ledger rows to avoid high memory usage. Overall, the implementation is clean and properly awaits asynchronous operations."
+    },
+    {
+      "caseId": "case-39",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 3562,
+      "promptTokens": 1123,
+      "totalTokens": 1209,
+      "findings": [],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 0,
+      "summary": "This change adds metric tracking (request count and duration histogram) to the search function using a try-finally block. The overall implementation is clean and properly measures duration even if the query throws an error."
+    },
+    {
+      "caseId": "case-40",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 6687,
+      "promptTokens": 1242,
+      "totalTokens": 1447,
+      "findings": [
+        {
+          "file": "src/payments/service.ts",
+          "line": 18,
+          "category": "swallowed-error",
+          "severity": "high",
+          "explanation": "The catch block catches the gateway refund error, logs it, and allows execution to continue to mark the payment as refunded locally. This results in local records showing a refund occurred even when the payment gateway failed to refund it.",
+          "suggestedFix": "throw err;"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "The pull request adds a refund method to the PaymentService class to perform a gateway refund and update the local payment store. Overall, the implementation contains a critical defect where gateway errors are caught and ignored, causing local refunds to proceed even when the gateway operation fails."
+    },
+    {
+      "caseId": "case-41",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 1413,
+      "promptTokens": 1131,
+      "totalTokens": 1205,
+      "findings": [],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 0,
+      "summary": "The pull request adds a PUT endpoint to update feature flag states by name. Overall, the implementation is clean and properly validates input types and existence."
+    },
+    {
+      "caseId": "case-44",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 4727,
+      "promptTokens": 1060,
+      "totalTokens": 1126,
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This pull request adds an HTTP PUT endpoint to toggle maintenance mode dynamically. Overall, the implementation correctly validates the input type before updating the state."
+    },
+    {
+      "caseId": "case-45",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 5907,
+      "promptTokens": 1395,
+      "totalTokens": 1622,
+      "findings": [
+        {
+          "file": "src/articles/repository.ts",
+          "line": 19,
+          "category": "off-by-one",
+          "severity": "high",
+          "explanation": "Multiplying `page` (starting at 1) by `PAGE_SIZE` (20) means page 1 requests an offset of 20, skipping the first page entirely, and page 2 requests an offset of 40 instead of 20.",
+          "suggestedFix": "[PAGE_SIZE, (page - 1) * PAGE_SIZE]"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This pull request adds pagination to the public article list endpoint by accepting a query parameter and using SQL LIMIT and OFFSET. However, the pagination offset calculation is incorrect because it passes `page * PAGE_SIZE` instead of shifting by the correct zero-based page index."
+    },
+    {
+      "caseId": "case-46",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 6032,
+      "promptTokens": 1234,
+      "totalTokens": 1431,
+      "findings": [
+        {
+          "file": "src/invitations/service.ts",
+          "line": 19,
+          "category": "race-condition",
+          "severity": "medium",
+          "explanation": "Reading the counter with cache.get and writing back with cache.set is not atomic. Under concurrent requests, multiple invitations could slip past the DAILY_LIMIT because they read the same initial count before any increment is saved back.",
+          "suggestedFix": "Use an atomic increment operation in the cache layer if available."
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This change adds a rate limit of 50 invitations per workspace per day using a shared cache. Overall, the implementation correctly tracks and increments the counter with an expiration."
+    },
+    {
+      "caseId": "case-51",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 1339,
+      "promptTokens": 1098,
+      "totalTokens": 1174,
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This pull request adds a changePassword method to AccountService that verifies the current password, updates the hash, clears existing sessions, and creates a new session. Overall, the implementation is clean and properly awaits asynchronous operations."
+    },
+    {
+      "caseId": "case-01",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 2228,
+      "promptTokens": 1129,
+      "totalTokens": 1348,
+      "findings": [
+        {
+          "file": "src/contacts/repository.ts",
+          "line": 25,
+          "category": "sql-injection",
+          "severity": "high",
+          "explanation": "The user-supplied 'trimmed' search term is interpolated directly into the SQL string via template literals rather than being passed as a parameter in the query values array. This allows SQL injection attacks.",
+          "suggestedFix": "WHERE account_id = $1 AND (name ILIKE $2 OR email ILIKE $2), [accountId, `%${trimmed}%`]"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "The pull request adds a new searchContacts function to query contacts by name or email using case-insensitive matching. However, it introduces an SQL injection vulnerability by string-interpolating the search term directly into the query instead of using parameterized query placeholders."
+    },
+    {
+      "caseId": "case-02",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 2992,
+      "promptTokens": 1101,
+      "totalTokens": 1309,
+      "findings": [
+        {
+          "file": "src/members/routes.ts",
+          "line": 19,
+          "category": "missing-authorization",
+          "severity": "high",
+          "explanation": "The newly added delete route does not enforce a role check (such as requireRole('admin')), allowing any authenticated user to remove members from the account.",
+          "suggestedFix": "membersRouter.delete('/members/:id', requireRole('admin'), asyncRoute(async (req, res) => {"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This pull request adds a DELETE endpoint to remove account members by ID. Overall, the implementation is clean and correctly scopes the deletion to the current user's account ID, but lacks the necessary permission check to ensure only admins can remove members."
+    },
+    {
+      "caseId": "case-03",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 1511,
+      "promptTokens": 1184,
+      "totalTokens": 1255,
+      "findings": [],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 0,
+      "summary": "This change adds a loadDraft function to read previously saved draft files from disk using promises and handle missing files gracefully. Overall, the implementation is clean and correct."
+    },
+    {
+      "caseId": "case-05",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 1784,
+      "promptTokens": 978,
+      "totalTokens": 1057,
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "The pull request changes the priceOf function to return prices in cents instead of converting them to euros using division by 100. Overall, the implementation correctly changes the unit of return value according to the PR description."
+    },
+    {
+      "caseId": "case-07",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 5942,
+      "promptTokens": 1296,
+      "totalTokens": 1372,
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This pull request adds an admin-only GET endpoint to retrieve a customer's order history with pagination support. The overall implementation is clean and correctly secures the endpoint using the requireRole middleware."
+    },
+    {
+      "caseId": "case-09",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 4788,
+      "promptTokens": 1121,
+      "totalTokens": 1204,
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This pull request adds a daily background task to send email reminders for overdue invoices and tracks them using a `remindedAt` field. The implementation is clean and properly awaits asynchronous operations."
+    },
+    {
+      "caseId": "case-18",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 1367,
+      "promptTokens": 1058,
+      "totalTokens": 1129,
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This pull request increases the export queue worker concurrency from 1 to 4 to process multiple jobs simultaneously. Overall, the implementation correctly utilizes the existing concurrency option in the consume function."
+    },
+    {
+      "caseId": "case-20",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 1436,
+      "promptTokens": 1131,
+      "totalTokens": 1215,
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This pull request updates the PreferencesStore.load method to throw a PreferencesNotFoundError when a user row is not found instead of returning null. This helps catch typos in user IDs by ensuring missing preferences are treated as errors rather than null values."
+    },
+    {
+      "caseId": "case-21",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 4884,
+      "promptTokens": 1079,
+      "totalTokens": 1155,
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This pull request updates the publishPage function authorization check to allow users with an editor role or higher to publish pages, using ROLE_RANK comparison instead of strictly checking for the owner role."
+    },
+    {
+      "caseId": "case-26",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 5936,
+      "promptTokens": 1189,
+      "totalTokens": 1256,
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "The pull request updates the webhook delivery module to read the timeout value from application settings instead of using a hardcoded constant. Overall, this is a clean and straightforward change."
+    },
+    {
+      "caseId": "case-29",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 4893,
+      "promptTokens": 1033,
+      "totalTokens": 1104,
+      "findings": [],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 0,
+      "summary": "This change adds utility functions to generate shelf labels and print label sheets for warehouse racks. The implementation is concise and correctly utilizes helper functions for padding and ranges."
+    },
+    {
+      "caseId": "case-32",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 4208,
+      "promptTokens": 1171,
+      "totalTokens": 1379,
+      "findings": [
+        {
+          "file": "src/changelog/releases.ts",
+          "line": 21,
+          "category": "null-access",
+          "severity": "medium",
+          "explanation": "Using the non-null assertion operator on `VERSION_TAG.exec(release.tag)` will cause a runtime TypeError if a release tag does not match the strict `vX.Y.Z` format.",
+          "suggestedFix": "const match = VERSION_TAG.exec(release.tag);\n    if (!match) continue;\n    const [, major, minor] = match;"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This change introduces a helper function `groupByMinor` to group releases by their major and minor version using a regular expression. Overall, the implementation is clean and straightforward."
+    },
+    {
+      "caseId": "case-35",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 3253,
+      "promptTokens": 1145,
+      "totalTokens": 1221,
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This change adds an asynchronous function to export the ledger in batches to prevent memory exhaustion on large accounts. Overall, the logic correctly opens the ledger and processes chunks incrementally."
+    },
+    {
+      "caseId": "case-39",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 1828,
+      "promptTokens": 1123,
+      "totalTokens": 1218,
+      "findings": [],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 0,
+      "summary": "This change adds metric collection (request counter and duration timing) to the search endpoint using performance.now() and a metrics module. Overall, the implementation is clean and correctly uses a try-finally block to ensure metrics are recorded even if the query fails."
+    },
+    {
+      "caseId": "case-40",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 6792,
+      "promptTokens": 1242,
+      "totalTokens": 1443,
+      "findings": [
+        {
+          "file": "src/payments/service.ts",
+          "line": 18,
+          "category": "swallowed-error",
+          "severity": "high",
+          "explanation": "When this.gateway.refund fails, the error is caught and only logged, allowing execution to proceed to mark the payment as refunded in the database anyway. This will result in recording a successful refund locally even when the gateway operation failed.",
+          "suggestedFix": "throw err;"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This change adds a refund method to the PaymentService class that interacts with a payment gateway and updates the local payment store. Overall, the implementation correctly integrates gateway refunds with local state tracking, but fails to handle gateway errors properly."
+    },
+    {
+      "caseId": "case-41",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 5144,
+      "promptTokens": 1131,
+      "totalTokens": 1210,
+      "findings": [],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 0,
+      "summary": "The pull request adds a new PUT endpoint to update the state of feature flags by name. The implementation correctly validates the existence of the flag and ensures that the provided enabled property is a boolean."
+    },
+    {
+      "caseId": "case-44",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 5547,
+      "promptTokens": 1060,
+      "totalTokens": 1127,
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This pull request adds a new PUT endpoint to toggle maintenance mode over HTTP. Overall, the implementation correctly validates the input type before updating the status."
+    },
+    {
+      "caseId": "case-45",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 7178,
+      "promptTokens": 1395,
+      "totalTokens": 1624,
+      "findings": [
+        {
+          "file": "src/articles/repository.ts",
+          "line": 19,
+          "category": "off-by-one",
+          "severity": "high",
+          "explanation": "Multiplying `page` by `PAGE_SIZE` when `page` starts at 1 causes the first page (page 1) to use an OFFSET of 20 instead of 0, skipping the first 20 articles entirely.",
+          "suggestedFix": "[PAGE_SIZE, (page - 1) * PAGE_SIZE]"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This pull request adds pagination to the public article list endpoint by accepting a query parameter for the page number, defaulting to page 1, and applying LIMIT and OFFSET to the SQL query. However, the offset calculation contains an off-by-one error where the first page skips the initial set of articles."
+    },
+    {
+      "caseId": "case-46",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 2096,
+      "promptTokens": 1234,
+      "totalTokens": 1314,
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This pull request adds a daily rate limit of 50 invitations per workspace using a shared cache. Overall, the implementation correctly tracks and enforces the limit before sending invitations."
+    },
+    {
+      "caseId": "case-51",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 2434,
+      "promptTokens": 1098,
+      "totalTokens": 1176,
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This pull request adds a changePassword method to AccountService that verifies the current password, updates it, clears existing sessions, and creates a new one. Overall, the implementation is clean and properly awaits asynchronous operations."
+    }
+  ]
+}
