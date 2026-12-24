@@ -128,6 +128,7 @@ function applyLine(view: AttemptView, type: JobType | null, body: string): void 
 export function describeStep(text: string, type: JobType | null): string | null {
   if (/^Fetching issue|^Fetched issue|^Could not fetch issue|^Analyzing issue/.test(text)) return 'Reading the issue';
   if (/^Fetching diff|^Fetched diff|^Could not fetch diff|^Reviewing PR|^Documenting merged PR/.test(text)) return 'Reading the diff';
+  if (/^Found .+ related snippet|^Could not load related code/.test(text)) return 'Reading related code';
   if (/^Calling Gemini/.test(text)) return 'Calling Gemini';
   if (/^File: |^PR Title: /.test(text)) return 'Checking the change';
   if (/^Refused to write/.test(text)) return 'Refused an unsafe file';
