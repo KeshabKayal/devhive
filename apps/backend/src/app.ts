@@ -11,6 +11,7 @@ import { hashIp, isAdminRequest, requireAdmin } from './http/auth.js';
 import { normalizeForwardedHeaders } from './http/forwarded.js';
 import { publicJobView } from './http/visibility.js';
 import type { DemoResult } from './jobs/demo.js';
+import type { WorkerStatus } from './jobs/worker.js';
 import * as githubApi from './github.js';
 
 export type GitHubAdminApi = Pick<
@@ -22,11 +23,22 @@ export interface AppDeps {
   env: Env;
   logger: Logger;
   handleWebhook: WebhookHandler;
-  /** Readiness probe (e.g. a database ping). */
-  checkReady?: () => Promise<boolean>;
+  /** Readiness: rejects when the database is unreachable. */
+  workerStatus?: () => Promise<WorkerStatus>;
   listJobs?: (limit: number) => Promise<JobSummary[]>;
   runDemo?: (ipHash: string, opts: { bypassLimits: boolean }) => Promise<DemoResult>;
   github?: GitHubAdminApi;
+}
+
+/** A dead database connection must not leave the probe hanging. */
+const READY_TIMEOUT_MS = 5_000;
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: NodeJS.Timeout;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error('timed out')), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
 const NAME_RE = /^[A-Za-z0-9_.-]{1,100}$/;
@@ -58,7 +70,7 @@ function githubFailure(res: Response, logger: Logger, action: string, err: unkno
  *   admin   – everything that reads private data or writes to GitHub (X-Admin-Token)
  */
 export function createApp(deps: AppDeps): Express {
-  const { env, logger, handleWebhook, checkReady } = deps;
+  const { env, logger, handleWebhook, workerStatus } = deps;
   const github = deps.github ?? githubApi;
   const app = express();
 
@@ -87,12 +99,23 @@ export function createApp(deps: AppDeps): Express {
   );
 
   // ── Health ──────────────────────────────────────
+  // Liveness: the platform restarts the container when this fails, so it says only that the
+  // process answers. A stuck worker or database must never fail it (that would be a restart loop).
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok', uptime: process.uptime() });
   });
   app.get('/api/ready', async (_req, res) => {
-    const ready = checkReady ? await checkReady().catch(() => false) : true;
-    res.status(ready ? 200 : 503).json({ status: ready ? 'ready' : 'unavailable' });
+    if (!workerStatus) {
+      res.json({ status: 'ready' });
+      return;
+    }
+    const worker = await withTimeout(workerStatus(), READY_TIMEOUT_MS).catch(() => null);
+    const ready = worker !== null && worker.state !== 'stalled' && worker.state !== 'stopped';
+    res.status(ready ? 200 : 503).json({
+      status: ready ? 'ready' : 'unavailable',
+      database: worker ? 'ok' : 'unreachable',
+      worker: worker ?? { state: 'unknown' },
+    });
   });
 
   // ── GitHub webhooks (signed; not rate limited per IP) ──

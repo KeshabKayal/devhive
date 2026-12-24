@@ -1,14 +1,14 @@
 import 'dotenv/config';
-import { PgBoss } from 'pg-boss';
 import { EnvValidationError, loadEnv, SHUTDOWN_OVERHEAD_MS, type Env } from './config/env.js';
 import { createLogger, errorMessage } from './logger.js';
 import { configureAI } from './ai.js';
 import { createApp } from './app.js';
 import { broadcast, closeWebSocketServer, initWebSocketServer } from './ws.js';
-import { createPool, normalizeConnectionString, sslOptions } from './db/pool.js';
+import { createPool } from './db/pool.js';
 import { migrate } from './db/migrations.js';
 import { JobService } from './jobs/service.js';
-import { JobWorker } from './jobs/worker.js';
+import { JobWorker, stopBoss } from './jobs/worker.js';
+import { createBoss } from './jobs/boss.js';
 import { DemoService } from './jobs/demo.js';
 import { jobStore } from './jobs/store.js';
 import { installProcessHandlers } from './process.js';
@@ -52,26 +52,23 @@ async function main(): Promise<void> {
   const applied = await migrate(pool);
   logger.info('Database ready', { migrationsApplied: applied });
 
-  const boss = new PgBoss({
-    connectionString: normalizeConnectionString(env.DATABASE_URL),
-    ssl: sslOptions(env),
-    schema: 'pgboss',
-    max: 3,
-    application_name: 'devhive-queue',
-  });
-  boss.on('error', (err) => logger.error('pg-boss error', { error: err.message }));
+  const boss = createBoss(env, logger);
   await boss.start();
 
-  const jobs = new JobService({
+  const jobs: JobService = new JobService({
     pool,
-    boss,
+    // The watchdog can replace the pg-boss instance, so look it up for every job.
+    get boss() {
+      return worker.boss;
+    },
     logger,
     maxQueueSize: env.MAX_QUEUE_SIZE,
     triggerLabel: env.DEVHIVE_TRIGGER_LABEL,
     onJobUpdate: (job) => broadcast({ type: 'job:update', data: job }, { repo: job.repo }),
   });
-  const worker = new JobWorker({
+  const worker: JobWorker = new JobWorker({
     boss,
+    createBoss: () => createBoss(env, logger),
     pool,
     logger,
     run: runAgentJob,
@@ -92,7 +89,7 @@ async function main(): Promise<void> {
     env,
     logger,
     handleWebhook: jobs.handleWebhook,
-    checkReady: async () => (await pool.query('SELECT 1')).rowCount === 1,
+    workerStatus: () => worker.status(), // reads the queue, so it also proves the database answers
     listJobs: (limit) => jobStore.listRecent(pool, limit),
     runDemo: demo.enabled ? (ipHash, opts) => demo.run(ipHash, opts) : undefined,
   });
@@ -134,7 +131,7 @@ async function main(): Promise<void> {
       logger.info('Worker stopped', { outcome });
       await closeWebSocketServer();
       server.closeAllConnections();
-      await boss.stop({ graceful: false, close: true, timeout: 5_000 });
+      await stopBoss(worker.boss);
       await pool.end();
       logger.info('Shutdown complete');
       process.exit(exitCode);

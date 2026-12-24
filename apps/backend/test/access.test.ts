@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import type { JobSummary } from 'shared';
 import { createApp, type AppDeps, type GitHubAdminApi } from '../src/app.js';
+import type { WorkerStatus } from '../src/jobs/worker.js';
 import { silentLogger } from '../src/logger.js';
 import { TEST_ADMIN_TOKEN, testEnv } from './helpers.js';
 
@@ -211,6 +212,36 @@ describe('POST /api/demo/run', () => {
     expect(statuses.filter((s) => s === 429).length).toBeGreaterThan(0);
     expect(runDemo.mock.calls.length).toBeLessThanOrEqual(5);
   });
+});
+
+describe('health and readiness', () => {
+  const status = (state: WorkerStatus['state']): WorkerStatus => ({ state, waitingJobs: 2, oldestWaitingSeconds: 70, restarts: 1 });
+
+  it.each([['idle', 200], ['busy', 200], ['stalled', 503], ['stopped', 503]] as const)(
+    'ready reports a worker that is %s with %i',
+    async (state, code) => {
+      const { app } = makeApp({ workerStatus: async () => status(state) });
+      const res = await request(app).get('/api/ready');
+      expect(res.status).toBe(code);
+      expect(res.body).toEqual({ status: code === 200 ? 'ready' : 'unavailable', database: 'ok', worker: status(state) });
+      // Liveness never depends on the worker: failing it would make the platform restart in a loop.
+      expect((await request(app).get('/api/health')).status).toBe(200);
+    },
+  );
+
+  it('ready reports an unreachable database without leaking the error', async () => {
+    const { app } = makeApp({ workerStatus: async () => { throw new Error('connect ECONNREFUSED 10.0.0.1'); } });
+    const res = await request(app).get('/api/ready');
+    expect(res.status).toBe(503);
+    expect(res.body).toEqual({ status: 'unavailable', database: 'unreachable', worker: { state: 'unknown' } });
+  });
+
+  it('ready answers even when the database never does, and health still passes', async () => {
+    const { app } = makeApp({ workerStatus: () => new Promise(() => {}) });
+    const [ready, health] = await Promise.all([request(app).get('/api/ready'), request(app).get('/api/health')]);
+    expect(ready.status).toBe(503);
+    expect(health.status).toBe(200);
+  }, 10_000);
 });
 
 describe('misc', () => {

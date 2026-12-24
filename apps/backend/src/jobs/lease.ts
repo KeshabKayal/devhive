@@ -24,20 +24,24 @@ export async function tryAcquireJobLease(pool: pg.Pool, jobId: string): Promise<
   // A broken connection must not crash the process; the lock is gone with it either way.
   const onError = () => {};
   client.on('error', onError);
-  let acquired = false;
+  let acquired: boolean;
   try {
     const { rows } = await client.query<{ ok: boolean }>(
       'SELECT pg_try_advisory_lock($1::int, hashtext($2)) AS ok',
       [LEASE_NAMESPACE, jobId],
     );
     acquired = rows[0]?.ok === true;
-  } finally {
-    if (!acquired) {
-      client.off('error', onError);
-      client.release();
-    }
+  } catch (err) {
+    // The lock may have been granted without us hearing of it: closing the connection frees it.
+    client.off('error', onError);
+    client.release(err instanceof Error ? err : true);
+    throw err;
   }
-  if (!acquired) return null;
+  if (!acquired) {
+    client.off('error', onError);
+    client.release();
+    return null;
+  }
 
   let released = false;
   return async () => {

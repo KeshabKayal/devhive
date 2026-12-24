@@ -215,7 +215,7 @@ az webapp log config -g portfolio-rg -n devhive-api-in --docker-container-loggin
   - `Database ready`, then `Job worker started`, then `Backend server listening` (`"port":8080`)
   - **No** warning about `WEBSITES_CONTAINER_STOP_TIME_LIMIT is not visible`. If it appears, re-check that setting in step 5.
   - If the app refuses to start, the log lists every missing or invalid variable.
-- [ ] `https://<api-host>/api/health` → `{"status":"ok",...}` and `https://<api-host>/api/ready` → `{"status":"ready"}`.
+- [ ] `https://<api-host>/api/health` → `{"status":"ok",...}` and `https://<api-host>/api/ready` → `{"status":"ready","database":"ok","worker":{"state":"idle",...}}`.
 
 ## 7. Continuous deployment + dashboard
 
@@ -279,6 +279,8 @@ Either way works; both use the same URL and secret.
 
 - **Logs:** Web App → Log stream, or `az webapp log tail -g portfolio-rg -n devhive-api-in`.
 - **Roll back:** Deployment Center → set the image tag to an earlier commit SHA, or re-run an older CI/CD run's `deploy` job.
+- **Jobs stay queued:** open `/api/ready`. It returns 503 with `worker.state` = `stalled` when jobs have waited 60 seconds and none was picked up. The worker is then restarted automatically; the log shows `Worker is stalled`, then `Worker restarted`. If `worker.restarts` keeps rising, look for `pg-boss error` lines (for example, the Supabase pooler being out of connections).
+- **Keep the App Service health check on `/api/health`, not `/api/ready`.** `/api/ready` fails when the database or the worker has a problem. As the health check, it would make Azure restart the container over and over during a database outage.
 - **Changing app settings restarts the container.** Running jobs drain or requeue just as they do during a deploy.
 - **Supabase free tier** pauses after a week without activity. **Gemini free tier** has per-minute limits: the client backs off on 429, and the queue runs one job at a time.
 
