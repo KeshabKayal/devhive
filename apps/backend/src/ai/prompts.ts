@@ -127,7 +127,11 @@ export interface PullRequestInput {
 
 const CONTEXT_RULES = `"related_code" holds unchanged code from the same repository: definitions the changed code uses, and code that
 uses what changed. Check the change against it: what the called code really does, returns and expects, and whether
-existing users still work. It may be incomplete. Report only defects caused by this change, at the changed line.
+existing users still work. It may be incomplete.
+Related code is evidence, not the subject of the review. It worked before this change, so when the two do not fit
+together, the defect is in the changed line: the new call that misuses a definition, or the edited line that breaks an
+existing user. Every finding's "file" and "line" must be a numbered line of the diff, never a place in "related_code";
+name the related file in the "explanation" instead.
 
 `;
 

@@ -1,0 +1,1658 @@
+{
+  "date": "2026-12-24T16:29:25.453Z",
+  "label": "context-v1",
+  "set": "dev",
+  "model": "gemini-3.5-flash-lite",
+  "promptHash": "191b0efc7560",
+  "commit": "8b8ae2bc03defb6238b7937584e7b697f746fbfd",
+  "uncommittedChanges": false,
+  "fixturesHash": "cd3c2cbb9942",
+  "scorerVersion": 1,
+  "settings": {
+    "maxDiffChars": 12000,
+    "contextTokens": 3000
+  },
+  "runCount": 3,
+  "summary": {
+    "catchRate": {
+      "mean": 0.7083333333333334,
+      "min": 0.6875,
+      "max": 0.75
+    },
+    "catchRateLocal": {
+      "mean": 0.9444444444444445,
+      "min": 0.8333333333333334,
+      "max": 1
+    },
+    "catchRateOutsideDiff": {
+      "mean": 0.5666666666666667,
+      "min": 0.5,
+      "max": 0.6
+    },
+    "locatedRate": {
+      "mean": 0.7083333333333334,
+      "min": 0.6875,
+      "max": 0.75
+    },
+    "falsePositivesPerPr": {
+      "mean": 0.15,
+      "min": 0.1,
+      "max": 0.2
+    },
+    "cleanPrsWithFindings": {
+      "mean": 0,
+      "min": 0,
+      "max": 0
+    },
+    "invalidOutputs": {
+      "mean": 0,
+      "min": 0,
+      "max": 0
+    },
+    "latencyP50Ms": {
+      "mean": 5241.333333333333,
+      "min": 4778,
+      "max": 5504
+    },
+    "latencyP95Ms": {
+      "mean": 6731.333333333333,
+      "min": 6308,
+      "max": 6985
+    },
+    "tokensP50": {
+      "mean": 1646,
+      "min": 1639,
+      "max": 1658
+    },
+    "tokensP95": {
+      "mean": 2128,
+      "min": 2107,
+      "max": 2144
+    }
+  },
+  "runs": [
+    {
+      "catchRate": 0.75,
+      "catchRateLocal": 1,
+      "catchRateOutsideDiff": 0.6,
+      "locatedRate": 0.75,
+      "falsePositivesPerPr": 0.15,
+      "cleanPrsWithFindings": 0,
+      "invalidOutputs": 0,
+      "latencyP50Ms": 4778,
+      "latencyP95Ms": 6985,
+      "tokensP50": 1639,
+      "tokensP95": 2144
+    },
+    {
+      "catchRate": 0.6875,
+      "catchRateLocal": 0.8333333333333334,
+      "catchRateOutsideDiff": 0.6,
+      "locatedRate": 0.6875,
+      "falsePositivesPerPr": 0.1,
+      "cleanPrsWithFindings": 0,
+      "invalidOutputs": 0,
+      "latencyP50Ms": 5442,
+      "latencyP95Ms": 6308,
+      "tokensP50": 1658,
+      "tokensP95": 2107
+    },
+    {
+      "catchRate": 0.6875,
+      "catchRateLocal": 1,
+      "catchRateOutsideDiff": 0.5,
+      "locatedRate": 0.6875,
+      "falsePositivesPerPr": 0.2,
+      "cleanPrsWithFindings": 0,
+      "invalidOutputs": 0,
+      "latencyP50Ms": 5504,
+      "latencyP95Ms": 6901,
+      "tokensP50": 1641,
+      "tokensP95": 2133
+    }
+  ],
+  "cases": [
+    {
+      "caseId": "case-01",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 6455,
+      "promptTokens": 1276,
+      "totalTokens": 1482,
+      "context": [
+        "definition src/db/pool.ts pool"
+      ],
+      "findings": [
+        {
+          "file": "src/contacts/repository.ts",
+          "line": 25,
+          "category": "sql-injection",
+          "severity": "high",
+          "explanation": "The user-supplied 'trimmed' variable is interpolated directly into the SQL string, allowing potential SQL injection attacks.",
+          "suggestedFix": "AND (name ILIKE $2 OR email ILIKE $2) and pass `[`accountId`, `%${trimmed}%`]` as query parameters."
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This pull request adds a new searchContacts function to query contacts by name or email using case-insensitive matching. However, the implementation concatenates the search term directly into the SQL string instead of using parameterized query placeholders, introducing a SQL injection vulnerability."
+    },
+    {
+      "caseId": "case-02",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 2399,
+      "promptTokens": 1698,
+      "totalTokens": 1905,
+      "context": [
+        "definition src/db/pool.ts pool",
+        "definition src/http/asyncRoute.ts asyncRoute",
+        "definition src/http/auth.ts currentUser",
+        "definition src/http/errors.ts HttpError",
+        "definition src/http/auth.ts User",
+        "definition src/http/auth.ts users"
+      ],
+      "findings": [
+        {
+          "file": "src/members/routes.ts",
+          "line": 19,
+          "category": "missing-authorization",
+          "severity": "high",
+          "explanation": "The newly added delete route does not enforce any role check (such as requireRole('admin')), allowing any authenticated member of the account to delete other members.",
+          "suggestedFix": "membersRouter.delete('/members/:id', requireRole('admin'), asyncRoute(async (req, res) => {"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This pull request adds a DELETE endpoint for removing members from an account based on their ID and the current user's account ID. Overall, the implementation is clean and properly scoped to the account."
+    },
+    {
+      "caseId": "case-03",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 1931,
+      "promptTokens": 1361,
+      "totalTokens": 1435,
+      "context": [
+        "definition src/drafts/paths.ts draftPath"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 0,
+      "summary": "This change adds a loadDraft function to read saved user drafts from disk using readFile and handles missing files gracefully. The implementation is clean and correctly deals with non-existent draft files."
+    },
+    {
+      "caseId": "case-05",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 5822,
+      "promptTokens": 1344,
+      "totalTokens": 1559,
+      "context": [
+        "definition src/catalog/data.ts Catalog",
+        "usage src/checkout/total.ts priceOf",
+        "definition src/catalog/data.ts CatalogItem"
+      ],
+      "findings": [
+        {
+          "file": "src/catalog/prices.ts",
+          "line": 5,
+          "category": "broken-caller",
+          "severity": "high",
+          "explanation": "priceOf now returns cents instead of euros, but chargeAmount in src/checkout/total.ts expects euros and multiplies the result by 100 again, resulting in prices being inflated by a factor of 100.",
+          "suggestedFix": "Update chargeAmount in src/checkout/total.ts to handle the new return unit or adjust callers accordingly."
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "The pull request updates priceOf to return prices in cents instead of euros, multiplying item.priceCents by quantity directly. However, this breaks downstream consumers that still expect the function to return euros, leading to inflated calculations."
+    },
+    {
+      "caseId": "case-07",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 4468,
+      "promptTokens": 2153,
+      "totalTokens": 2375,
+      "context": [
+        "definition src/http/asyncRoute.ts asyncRoute",
+        "definition src/http/auth.ts requireRole",
+        "definition src/orders/repository.ts findByCustomer",
+        "definition src/http/auth.ts User",
+        "definition src/http/auth.ts currentUser",
+        "definition src/orders/repository.ts Order",
+        "definition src/orders/repository.ts Paging"
+      ],
+      "findings": [
+        {
+          "file": "src/orders/repository.ts",
+          "line": 22,
+          "category": "off-by-one",
+          "severity": "medium",
+          "explanation": "The offset is calculated as `page * pageSize`. When `page` is 1 and `pageSize` is 25, the offset becomes 25, skipping the first page of results. It should be `(page - 1) * pageSize`.",
+          "suggestedFix": "[customerId, pageSize, (page - 1) * pageSize]"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 1,
+      "summary": "This pull request adds an admin-only endpoint to retrieve a customer's order history with pagination support. However, there is an off-by-one error in the pagination offset calculation within the repository layer that causes pages to skip records."
+    },
+    {
+      "caseId": "case-09",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 1982,
+      "promptTokens": 1811,
+      "totalTokens": 2042,
+      "context": [
+        "definition src/mail/sendMail.ts sendMail",
+        "definition src/invoices/store.ts InvoiceStore",
+        "definition src/mail/sendMail.ts Mail",
+        "definition src/mail/sendMail.ts MailResult",
+        "definition src/invoices/store.ts Invoice"
+      ],
+      "findings": [
+        {
+          "file": "src/invoices/reminders.ts",
+          "line": 12,
+          "category": "swallowed-error",
+          "severity": "medium",
+          "explanation": "The code marks the invoice as reminded even if sendMail fails and returns delivered: false, preventing future reminder attempts for invoices that never received an email.",
+          "suggestedFix": "const result = await sendMail({...});\n    if (result.delivered) {\n      await invoices.markReminded(invoice.id, now);\n    }"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This pull request adds a function to send email reminders for overdue invoices and mark them as reminded in the database. The implementation correctly iterates over overdue invoices and awaits both mail sending and store updates, but fails to check whether the email was successfully delivered before updating the reminder status."
+    },
+    {
+      "caseId": "case-18",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 7405,
+      "promptTokens": 1758,
+      "totalTokens": 1958,
+      "context": [
+        "definition src/queue/consume.ts consume",
+        "definition src/queue/consume.ts Queue",
+        "definition src/exports/render.ts renderExport",
+        "definition src/exports/types.ts ExportJob",
+        "definition src/exports/types.ts ExportSource",
+        "definition src/exports/render.ts lines"
+      ],
+      "findings": [
+        {
+          "file": "src/exports/render.ts",
+          "line": 3,
+          "category": "race-condition",
+          "severity": "high",
+          "explanation": "The lines array is defined at the module level and mutated inside renderExport without synchronization. When multiple export jobs run concurrently with concurrency > 1, they will overwrite and corrupt each other's csv lines.",
+          "suggestedFix": "Declare the lines array locally inside renderExport rather than at the module scope."
+        }
+      ],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 1,
+      "summary": "The pull request increases export concurrency from 1 to 4 in the worker by passing the concurrency option to the consume function. However, the underlying renderExport function uses a shared module-level lines array which causes data corruption when multiple jobs execute concurrently."
+    },
+    {
+      "caseId": "case-20",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 6985,
+      "promptTokens": 1319,
+      "totalTokens": 1528,
+      "context": [
+        "usage src/preferences/defaults.ts load"
+      ],
+      "findings": [
+        {
+          "file": "src/preferences/defaults.ts",
+          "line": 4,
+          "category": "broken-caller",
+          "severity": "high",
+          "explanation": "PreferencesStore.load now throws PreferencesNotFoundError instead of returning null when preferences do not exist. As a result, getOrCreate will now throw an uncaught PreferencesNotFoundError for new users instead of falling back to creating default preferences.",
+          "suggestedFix": "Catch PreferencesNotFoundError in getOrCreate or update getOrCreate to handle the absence of preferences appropriately."
+        }
+      ],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 1,
+      "summary": "This change updates PreferencesStore.load to throw a PreferencesNotFoundError when a user's preferences row is missing instead of returning null. However, this breaks callers like getOrCreate which expect null or rely on load returning null to create default preferences."
+    },
+    {
+      "caseId": "case-21",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 5499,
+      "promptTokens": 1441,
+      "totalTokens": 1683,
+      "context": [
+        "definition src/access/members.ts Member",
+        "definition src/access/roles.ts ROLE_RANK",
+        "definition src/http/errors.ts HttpError"
+      ],
+      "findings": [
+        {
+          "file": "src/pages/publish.ts",
+          "line": 10,
+          "category": "wrong-condition",
+          "severity": "high",
+          "explanation": "ROLE_RANK defines owner as 0 and editor as 2, where lower numbers represent higher authority. Comparing with '< ROLE_RANK.editor' means members with lower ranks (like owner with rank 0) will be blocked, while contributors and viewers (ranks 3 and 4) would incorrectly pass or the logic is completely inverted.",
+          "suggestedFix": "if (ROLE_RANK[member.role] > ROLE_RANK.editor)"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This change updates the authorization check in publishPage to allow editors and above to publish pages, using ROLE_RANK comparison instead of checking strictly for the owner role. However, the role rank mapping is inverted where lower numbers represent higher privileges, causing the comparison to fail incorrectly."
+    },
+    {
+      "caseId": "case-26",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 6267,
+      "promptTokens": 1486,
+      "totalTokens": 1556,
+      "context": [
+        "definition src/settings.ts settings",
+        "definition src/settings.ts Settings",
+        "definition src/settings.ts name"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This pull request replaces a hardcoded webhook timeout constant with a value loaded from the application settings. Overall, the implementation is clean and directly achieves the goal."
+    },
+    {
+      "caseId": "case-29",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 1931,
+      "promptTokens": 1458,
+      "totalTokens": 1531,
+      "context": [
+        "definition src/lib/numbers.ts pad",
+        "definition src/lib/numbers.ts range",
+        "definition src/warehouse/racks.ts rackName",
+        "definition src/warehouse/racks.ts Rack"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 0,
+      "summary": "This change introduces utility functions to generate shelf labels for warehouse racks, formatting them with padded numbers. The implementation correctly leverages existing number and rack utility functions."
+    },
+    {
+      "caseId": "case-32",
+      "run": 0,
+      "cached": true,
+      "latencyMs": 6081,
+      "promptTokens": 1171,
+      "totalTokens": 1385,
+      "context": [],
+      "findings": [
+        {
+          "file": "src/changelog/releases.ts",
+          "line": 21,
+          "category": "null-access",
+          "severity": "medium",
+          "explanation": "Using the non-null assertion operator (!) on VERSION_TAG.exec(...) will throw a runtime TypeError if a release tag does not match the strict semantic version pattern (e.g., pre-releases or custom tags).",
+          "suggestedFix": "const match = VERSION_TAG.exec(release.tag);\nif (!match) continue;\nconst [, major, minor] = match;"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This change introduces a helper function groupByMinor to aggregate releases by their major and minor version numbers using a regular expression. Overall, the implementation is clean and straightforward."
+    },
+    {
+      "caseId": "case-35",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 3818,
+      "promptTokens": 1661,
+      "totalTokens": 1914,
+      "context": [
+        "definition src/ledger/reader.ts openLedger",
+        "definition src/ledger/reader.ts LedgerRow",
+        "definition src/ledger/reader.ts LedgerReader"
+      ],
+      "findings": [
+        {
+          "file": "src/ledger/export.ts",
+          "line": 14,
+          "category": "resource-leak",
+          "severity": "high",
+          "explanation": "The ledger reader obtained via openLedger is never closed, which means the acquired database client from the pool is never released back to the pool on either success or failure.",
+          "suggestedFix": "const ledger = await openLedger(accountId, BATCH_SIZE); try { await write('date,amount\\n'); for (let rows = await ledger.nextBatch(); rows.length > 0; rows = await ledger.nextBatch()) { await write(toCsv(rows)); } } finally { await ledger.close(); }"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This change updates ledger exportation to stream data in batches rather than loading it all into memory at once. However, it fails to ensure the database client connection is closed when the export completes or throws an error, causing a resource leak."
+    },
+    {
+      "caseId": "case-39",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 4752,
+      "promptTokens": 1551,
+      "totalTokens": 1626,
+      "context": [
+        "definition src/metrics.ts metrics",
+        "definition src/metrics.ts counters",
+        "definition src/metrics.ts timings",
+        "definition src/metrics.ts MAX_SAMPLES"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 0,
+      "summary": "This pull request adds metrics instrumentation to the search service, tracking request counts and timing durations via a try-finally block. The implementation correctly handles execution flow and resource timing."
+    },
+    {
+      "caseId": "case-40",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 5401,
+      "promptTokens": 1841,
+      "totalTokens": 2144,
+      "context": [
+        "definition src/logger.ts logger",
+        "definition src/payments/types.ts Gateway",
+        "definition src/payments/types.ts PaymentStore",
+        "definition src/logger.ts Fields",
+        "definition src/logger.ts write",
+        "definition src/payments/types.ts Payment"
+      ],
+      "findings": [
+        {
+          "file": "src/payments/service.ts",
+          "line": 18,
+          "category": "swallowed-error",
+          "severity": "high",
+          "explanation": "The catch block logs the gateway error but allows execution to proceed to `markRefunded`, meaning a failed gateway refund still results in the payment being marked as refunded in the database.",
+          "suggestedFix": "    try {\n      await this.gateway.refund(payment.chargeId, payment.cents, { idempotencyKey: `refund:${payment.id}` });\n      await this.payments.markRefunded(payment.id, staffId);\n      return { refunded: true, cents: payment.cents };\n    } catch (err) {\n      logger.error('gateway refund failed', { paymentId: payment.id, error: String(err) });\n      throw err;\n    }"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "The pull request adds a `refund` method to `PaymentService` to handle gateway refunds and database updates in a single action. However, catching and swallowing gateway refund errors causes the database to mark payments as refunded even when the gateway call fails."
+    },
+    {
+      "caseId": "case-41",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 1251,
+      "promptTokens": 1563,
+      "totalTokens": 1627,
+      "context": [
+        "definition src/flags/store.ts flagStore",
+        "usage src/app.ts flagsRouter",
+        "definition src/flags/store.ts flags"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 0,
+      "summary": "This pull request adds a new PUT endpoint to update the state of feature flags by name. The implementation correctly validates the request body and flag existence."
+    },
+    {
+      "caseId": "case-44",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 5599,
+      "promptTokens": 1436,
+      "totalTokens": 1639,
+      "context": [
+        "definition src/status/state.ts status",
+        "usage src/app.ts statusRouter",
+        "definition src/status/state.ts maintenance"
+      ],
+      "findings": [
+        {
+          "file": "src/status/routes.ts",
+          "line": 10,
+          "category": "missing-authorization",
+          "severity": "high",
+          "explanation": "The PUT /status/maintenance endpoint is mounted under statusRouter before any authentication or role checks are applied, allowing unauthenticated clients to modify system maintenance state.",
+          "suggestedFix": "Move statusRouter or apply authentication/authorization middleware to the PUT route."
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "The pull request adds a new PUT endpoint at /status/maintenance to allow toggling maintenance mode over HTTP. However, the endpoint is registered before authentication and authorization middleware in the app setup, allowing any unauthenticated user to toggle maintenance mode."
+    },
+    {
+      "caseId": "case-45",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 2221,
+      "promptTokens": 1649,
+      "totalTokens": 1894,
+      "context": [
+        "definition src/db/pool.ts pool",
+        "definition src/http/asyncRoute.ts asyncRoute"
+      ],
+      "findings": [
+        {
+          "file": "src/articles/repository.ts",
+          "line": 19,
+          "category": "off-by-one",
+          "severity": "medium",
+          "explanation": "The offset is calculated as `page * PAGE_SIZE`. Since pages start at 1, requesting page 1 results in an offset of `1 * 20 = 20`, skipping the first 20 items. Page 1 should have an offset of 0 (`(page - 1) * PAGE_SIZE`).",
+          "suggestedFix": "    [(page - 1) * PAGE_SIZE, PAGE_SIZE]"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "The pull request adds pagination to the public article list endpoint by accepting a page query parameter and passing a LIMIT and OFFSET clause to the SQL query. Overall, the pagination logic is clean, but the offset calculation contains an off-by-one error regarding the page numbering convention."
+    },
+    {
+      "caseId": "case-46",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 4778,
+      "promptTokens": 1512,
+      "totalTokens": 1729,
+      "context": [
+        "definition src/cache/types.ts Cache",
+        "definition src/invitations/mailer.ts InvitationMailer"
+      ],
+      "findings": [
+        {
+          "file": "src/invitations/service.ts",
+          "line": 19,
+          "category": "race-condition",
+          "severity": "medium",
+          "explanation": "Fetching the counter with get() and then setting it back with set() is non-atomic. Concurrent requests can read the same sent value, bypass the DAILY_LIMIT check, and overwrite each other's counts.",
+          "suggestedFix": "Use cache.increment instead of get and set to atomically increment and retrieve the counter."
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This change adds a rate-limiting mechanism to the invitation service using a shared cache, restricting workspaces to 50 invitations per day. However, it introduces a race condition during concurrent calls because fetching and incrementing the counter are not done atomically."
+    },
+    {
+      "caseId": "case-51",
+      "run": 0,
+      "cached": false,
+      "latencyMs": 5097,
+      "promptTokens": 1587,
+      "totalTokens": 1808,
+      "context": [
+        "definition src/sessions/store.ts SessionStore",
+        "definition src/accounts/passwords.ts PasswordHasher",
+        "definition src/sessions/store.ts KeyValue"
+      ],
+      "findings": [
+        {
+          "file": "src/accounts/service.ts",
+          "line": 32,
+          "category": "missing-await",
+          "severity": "medium",
+          "explanation": "SessionStore.clear is an asynchronous method returning a Promise, but it is called without `await`. This means the sessions may not be cleared by the time a new session is created or the method completes.",
+          "suggestedFix": "await this.sessions.clear(account.id);"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "The pull request adds a `changePassword` method to `AccountService` that verifies the current password, updates it, clears existing sessions, and creates a new session. However, the call to clear sessions is missing an `await`, which can cause a race condition where the old sessions are not cleared before the new session is created or returned."
+    },
+    {
+      "caseId": "case-01",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 6758,
+      "promptTokens": 1276,
+      "totalTokens": 1498,
+      "context": [
+        "definition src/db/pool.ts pool"
+      ],
+      "findings": [
+        {
+          "file": "src/contacts/repository.ts",
+          "line": 25,
+          "category": "sql-injection",
+          "severity": "high",
+          "explanation": "The user-supplied search term 'trimmed' is directly interpolated into the SQL string via template literals rather than being passed as a query parameter in the parameters array, allowing SQL injection.",
+          "suggestedFix": "AND (name ILIKE $2 OR email ILIKE $2), and pass `[`accountId`, `%${trimmed}%`]` to pool.query"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This pull request adds a searchContacts function to query contacts by name or email using case-insensitive pattern matching. However, it introduces a critical SQL injection vulnerability by using template literal interpolation instead of a parameterized query placeholder for the search term."
+    },
+    {
+      "caseId": "case-02",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 1328,
+      "promptTokens": 1698,
+      "totalTokens": 1779,
+      "context": [
+        "definition src/db/pool.ts pool",
+        "definition src/http/asyncRoute.ts asyncRoute",
+        "definition src/http/auth.ts currentUser",
+        "definition src/http/errors.ts HttpError",
+        "definition src/http/auth.ts User",
+        "definition src/http/auth.ts users"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This pull request adds a new DELETE endpoint to remove members from an account by their ID, restricted to the current user's account ID. Overall, the implementation is clean and properly scoped."
+    },
+    {
+      "caseId": "case-03",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 5298,
+      "promptTokens": 1361,
+      "totalTokens": 1441,
+      "context": [
+        "definition src/drafts/paths.ts draftPath"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 0,
+      "summary": "This pull request adds a function loadDraft to read previously saved draft text files from disk using promises, handling missing files gracefully. The implementation is clean and correctly handles ENOENT errors."
+    },
+    {
+      "caseId": "case-05",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 1514,
+      "promptTokens": 1344,
+      "totalTokens": 1561,
+      "context": [
+        "definition src/catalog/data.ts Catalog",
+        "usage src/checkout/total.ts priceOf",
+        "definition src/catalog/data.ts CatalogItem"
+      ],
+      "findings": [
+        {
+          "file": "src/catalog/prices.ts",
+          "line": 5,
+          "category": "broken-caller",
+          "severity": "high",
+          "explanation": "priceOf now returns price in cents instead of euros, but src/checkout/total.ts calls priceOf expecting euros and multiplies the result by 100, causing totals to be inflated by a factor of 100.",
+          "suggestedFix": "Update callers like src/checkout/total.ts to handle prices in cents, or rename the function/document the return type change."
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "The pull request modifies priceOf to return prices in whole cents rather than euros to avoid floating point issues. However, this breaks callers that still expect euro amounts, resulting in incorrect calculations in the checkout service."
+    },
+    {
+      "caseId": "case-07",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 5442,
+      "promptTokens": 2153,
+      "totalTokens": 2364,
+      "context": [
+        "definition src/http/asyncRoute.ts asyncRoute",
+        "definition src/http/auth.ts requireRole",
+        "definition src/orders/repository.ts findByCustomer",
+        "definition src/http/auth.ts User",
+        "definition src/http/auth.ts currentUser",
+        "definition src/orders/repository.ts Order",
+        "definition src/orders/repository.ts Paging"
+      ],
+      "findings": [
+        {
+          "file": "src/orders/repository.ts",
+          "line": 22,
+          "category": "off-by-one",
+          "severity": "medium",
+          "explanation": "The offset calculation multiplies `page * pageSize` instead of `(page - 1) * pageSize`. Since pages are numbered starting from 1, requesting page 1 skips the first page of results (OFFSET 25 instead of 0).",
+          "suggestedFix": "[customerId, pageSize, (page - 1) * pageSize]"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 1,
+      "summary": "This pull request adds a new admin-only GET endpoint to fetch a customer's order history with pagination support. However, there is an off-by-one error in how the pagination offset is calculated."
+    },
+    {
+      "caseId": "case-09",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 6202,
+      "promptTokens": 1811,
+      "totalTokens": 2040,
+      "context": [
+        "definition src/mail/sendMail.ts sendMail",
+        "definition src/invoices/store.ts InvoiceStore",
+        "definition src/mail/sendMail.ts Mail",
+        "definition src/mail/sendMail.ts MailResult",
+        "definition src/invoices/store.ts Invoice"
+      ],
+      "findings": [
+        {
+          "file": "src/invoices/reminders.ts",
+          "line": 12,
+          "category": "swallowed-error",
+          "severity": "medium",
+          "explanation": "sendMail returns a MailResult object indicating whether delivery succeeded, rather than throwing an exception when delivery fails. Because the return value is not checked, invoices that fail to receive an email will still be marked as reminded.",
+          "suggestedFix": "const result = await sendMail({...}); if (result.delivered) { await invoices.markReminded(invoice.id, now); }"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This pull request adds a function to send email reminders for overdue invoices and mark them as reminded. Overall, the logic is sound and correctly iterates over overdue invoices to send emails and update the store."
+    },
+    {
+      "caseId": "case-18",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 1766,
+      "promptTokens": 1758,
+      "totalTokens": 1990,
+      "context": [
+        "definition src/queue/consume.ts consume",
+        "definition src/queue/consume.ts Queue",
+        "definition src/exports/render.ts renderExport",
+        "definition src/exports/types.ts ExportJob",
+        "definition src/exports/types.ts ExportSource",
+        "definition src/exports/render.ts lines"
+      ],
+      "findings": [
+        {
+          "file": "src/exports/worker.ts",
+          "line": 8,
+          "category": "race-condition",
+          "severity": "high",
+          "explanation": "renderExport uses a shared module-level 'lines' array (defined in src/exports/render.ts) which is cleared and mutated without synchronization. Running multiple exports concurrently via the increased worker concurrency will cause data corruption and mix-ups of rows between different export jobs.",
+          "suggestedFix": "Localize the 'lines' array inside renderExport instead of using a module-level variable."
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "The pull request increases the concurrency of export processing from 1 to 4 by changing the concurrency option passed to the consume function. However, the underlying renderExport function uses a shared module-level lines array, introducing a severe race condition when multiple jobs run concurrently."
+    },
+    {
+      "caseId": "case-20",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 4824,
+      "promptTokens": 1319,
+      "totalTokens": 1524,
+      "context": [
+        "usage src/preferences/defaults.ts load"
+      ],
+      "findings": [
+        {
+          "file": "src/preferences/defaults.ts",
+          "line": 4,
+          "category": "broken-caller",
+          "severity": "high",
+          "explanation": "getOrCreate calls store.load(userId) and expects it to return null or undefined when preferences are missing so it can create them. Since load now throws PreferencesNotFoundError instead, calling getOrCreate for a new user will throw an uncaught exception.",
+          "suggestedFix": "Catch PreferencesNotFoundError in getOrCreate or handle the missing preference case appropriately."
+        }
+      ],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 1,
+      "summary": "This change updates PreferencesStore.load to throw a PreferencesNotFoundError when a preference row is missing rather than returning null. However, this breaks the usage in getOrCreate which expects load to return null or undefined when preferences do not exist."
+    },
+    {
+      "caseId": "case-21",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 4813,
+      "promptTokens": 1441,
+      "totalTokens": 1689,
+      "context": [
+        "definition src/access/members.ts Member",
+        "definition src/access/roles.ts ROLE_RANK",
+        "definition src/http/errors.ts HttpError"
+      ],
+      "findings": [
+        {
+          "file": "src/pages/publish.ts",
+          "line": 10,
+          "category": "wrong-condition",
+          "severity": "high",
+          "explanation": "ROLE_RANK maps 'owner' to 0 and 'editor' to 2 (where lower numbers represent higher privileges). Thus, checking `ROLE_RANK[member.role] < ROLE_RANK.editor` means an owner (rank 0) passes, but an editor (rank 2) fails, and viewers/contributors (ranks 3 and 4) incorrectly pass.",
+          "suggestedFix": "if (ROLE_RANK[member.role] > ROLE_RANK.editor)"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This pull request updates the publishPage authorization check to allow editors and above to publish pages by comparing role ranks instead of strictly checking for the 'owner' role. However, the role rank mapping is inverted, causing the permission check to evaluate incorrectly."
+    },
+    {
+      "caseId": "case-26",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 6308,
+      "promptTokens": 1486,
+      "totalTokens": 1571,
+      "context": [
+        "definition src/settings.ts settings",
+        "definition src/settings.ts Settings",
+        "definition src/settings.ts name"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This pull request replaces a hardcoded webhook timeout constant with a value loaded from the application settings. The implementation correctly accesses the settings object, but introduces a risk if the configuration file is missing or lacks the webhooks.timeoutMs property."
+    },
+    {
+      "caseId": "case-29",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 1682,
+      "promptTokens": 1458,
+      "totalTokens": 1539,
+      "context": [
+        "definition src/lib/numbers.ts pad",
+        "definition src/lib/numbers.ts range",
+        "definition src/warehouse/racks.ts rackName",
+        "definition src/warehouse/racks.ts Rack"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 0,
+      "summary": "This pull request adds utility functions to generate shelf labels for warehouse racks, utilizing existing range, pad, and rack naming helpers. The implementation is clean, concise, and correctly uses the provided libraries."
+    },
+    {
+      "caseId": "case-32",
+      "run": 1,
+      "cached": true,
+      "latencyMs": 1954,
+      "promptTokens": 1171,
+      "totalTokens": 1396,
+      "context": [],
+      "findings": [
+        {
+          "file": "src/changelog/releases.ts",
+          "line": 21,
+          "category": "null-access",
+          "severity": "medium",
+          "explanation": "Using the non-null assertion operator on VERSION_TAG.exec(release.tag) will throw a TypeError at runtime if any release tag does not strictly match the 'vX.Y.Z' format.",
+          "suggestedFix": "const match = VERSION_TAG.exec(release.tag); if (!match) continue; const [, major, minor] = match;"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "The pull request adds a helper function `groupByMinor` to group release items by their major and minor version using a regular expression. The implementation correctly groups releases, but uses a non-null assertion on the regex match result without verifying if the tag matches the expected format."
+    },
+    {
+      "caseId": "case-35",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 5879,
+      "promptTokens": 1661,
+      "totalTokens": 1884,
+      "context": [
+        "definition src/ledger/reader.ts openLedger",
+        "definition src/ledger/reader.ts LedgerRow",
+        "definition src/ledger/reader.ts LedgerReader"
+      ],
+      "findings": [
+        {
+          "file": "src/ledger/export.ts",
+          "line": 14,
+          "category": "resource-leak",
+          "severity": "high",
+          "explanation": "The ledger reader opens a database connection via pool.connect() that must be released by calling ledger.close(), but the export function finishes without closing it.",
+          "suggestedFix": "try { while (true) { const rows = await ledger.nextBatch(); if (rows.length === 0) break; await write(toCsv(rows)); } } finally { await ledger.close(); }"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This change introduces a streaming CSV export for ledgers using batched reading to prevent high memory usage. However, it fails to release the database connection acquired by openLedger, leading to a resource leak."
+    },
+    {
+      "caseId": "case-39",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 5593,
+      "promptTokens": 1551,
+      "totalTokens": 1636,
+      "context": [
+        "definition src/metrics.ts metrics",
+        "definition src/metrics.ts counters",
+        "definition src/metrics.ts timings",
+        "definition src/metrics.ts MAX_SAMPLES"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 0,
+      "summary": "This pull request adds metrics instrumentation to the search function, tracking total search requests and recording search duration histograms. Overall, the implementation is clean and properly utilizes a finally block to record timings regardless of success or failure."
+    },
+    {
+      "caseId": "case-40",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 1770,
+      "promptTokens": 1841,
+      "totalTokens": 2107,
+      "context": [
+        "definition src/logger.ts logger",
+        "definition src/payments/types.ts Gateway",
+        "definition src/payments/types.ts PaymentStore",
+        "definition src/logger.ts Fields",
+        "definition src/logger.ts write",
+        "definition src/payments/types.ts Payment"
+      ],
+      "findings": [
+        {
+          "file": "src/payments/service.ts",
+          "line": 18,
+          "category": "swallowed-error",
+          "severity": "high",
+          "explanation": "When the gateway refund fails, the error is caught and only logged, but execution continues to mark the payment as refunded in the database and returns success. This causes desynchronization between the payment gateway and the database.",
+          "suggestedFix": "    try {\n      await this.gateway.refund(payment.chargeId, payment.cents, { idempotencyKey: `refund:${payment.id}` });\n    } catch (err) {\n      logger.error('gateway refund failed', { paymentId: payment.id, error: String(err) });\n      throw err;\n    }"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This pull request adds payment refund functionality to the PaymentService, integrating gateway refunds with database state updates. However, it catches gateway errors and swallows them, proceeding to mark the payment as refunded even if the payment gateway call failed."
+    },
+    {
+      "caseId": "case-41",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 5612,
+      "promptTokens": 1563,
+      "totalTokens": 1658,
+      "context": [
+        "definition src/flags/store.ts flagStore",
+        "usage src/app.ts flagsRouter",
+        "definition src/flags/store.ts flags"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 0,
+      "summary": "This pull request adds a new PUT endpoint at '/flags/:name' to update the enabled state of feature flags. Overall, the logic correctly validates input types and resource existence, and the endpoint is appropriately protected by admin authentication via its router mounting."
+    },
+    {
+      "caseId": "case-44",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 6292,
+      "promptTokens": 1436,
+      "totalTokens": 1631,
+      "context": [
+        "definition src/status/state.ts status",
+        "usage src/app.ts statusRouter",
+        "definition src/status/state.ts maintenance"
+      ],
+      "findings": [
+        {
+          "file": "src/status/routes.ts",
+          "line": 10,
+          "category": "missing-authorization",
+          "severity": "high",
+          "explanation": "The new PUT endpoint is mounted on statusRouter, which is registered before authentication and role-checking middleware in createApp. This allows unauthenticated external clients to toggle maintenance mode.",
+          "suggestedFix": "Move statusRouter registration after the authenticate middleware or apply admin authorization directly to the route."
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "The pull request adds a new PUT endpoint to toggle maintenance mode over HTTP. However, the endpoint is mounted before authentication and authorization middleware, allowing any unauthenticated user to modify the application's maintenance state."
+    },
+    {
+      "caseId": "case-45",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 5608,
+      "promptTokens": 1649,
+      "totalTokens": 1868,
+      "context": [
+        "definition src/db/pool.ts pool",
+        "definition src/http/asyncRoute.ts asyncRoute"
+      ],
+      "findings": [
+        {
+          "file": "src/articles/repository.ts",
+          "line": 19,
+          "category": "off-by-one",
+          "severity": "high",
+          "explanation": "The offset is calculated as `page * PAGE_SIZE`. When `page` is 1, `PAGE_SIZE` (20) is used as the offset instead of 0, causing the first page of results to be skipped entirely.",
+          "suggestedFix": "[(page - 1) * PAGE_SIZE]"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This pull request adds pagination to the public article list endpoint by accepting a page query parameter and passing a LIMIT and OFFSET to the SQL query. However, the offset calculation contains an off-by-one error where page 1 skips the first batch of articles."
+    },
+    {
+      "caseId": "case-46",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 5550,
+      "promptTokens": 1512,
+      "totalTokens": 1720,
+      "context": [
+        "definition src/cache/types.ts Cache",
+        "definition src/invitations/mailer.ts InvitationMailer"
+      ],
+      "findings": [
+        {
+          "file": "src/invitations/service.ts",
+          "line": 19,
+          "category": "race-condition",
+          "severity": "medium",
+          "explanation": "Checking the cache value and setting it in separate steps allows concurrent requests to read the same count, bypass the daily limit, and send more than 50 invitations.",
+          "suggestedFix": "Use cache.increment instead of get and set to atomically update the counter."
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This change adds a rate-limiting mechanism to workspace invitations using a shared cache, restricting invitations to 50 per workspace per day. However, it introduces a race condition during concurrent invitation requests since it reads and writes the cache value separately instead of using an atomic increment."
+    },
+    {
+      "caseId": "case-51",
+      "run": 1,
+      "cached": false,
+      "latencyMs": 5750,
+      "promptTokens": 1587,
+      "totalTokens": 1660,
+      "context": [
+        "definition src/sessions/store.ts SessionStore",
+        "definition src/accounts/passwords.ts PasswordHasher",
+        "definition src/sessions/store.ts KeyValue"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "The pull request adds a changePassword method to AccountService that verifies the current password, updates the password hash, clears existing sessions, and creates a new session. It correctly uses async/await when clearing sessions."
+    },
+    {
+      "caseId": "case-01",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 7050,
+      "promptTokens": 1276,
+      "totalTokens": 1530,
+      "context": [
+        "definition src/db/pool.ts pool"
+      ],
+      "findings": [
+        {
+          "file": "src/contacts/repository.ts",
+          "line": 25,
+          "category": "sql-injection",
+          "severity": "high",
+          "explanation": "The trimmed search term is directly interpolated into the SQL query string using template literals instead of being passed as a parameterized query parameter. This allows SQL injection if the search term contains malicious SQL characters.",
+          "suggestedFix": "const { rows } = await pool.query<Contact>(`SELECT id, name, email FROM contacts WHERE account_id = $1 AND (name ILIKE $2 OR email ILIKE $2) ORDER BY name, id LIMIT 20`, [accountId, `%${trimmed}%`]);"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This pull request adds a new searchContacts function to the contacts repository to allow searching contacts by name or email using a case-insensitive match. However, the implementation introduces a SQL injection vulnerability due to string interpolation of the search term into the SQL query."
+    },
+    {
+      "caseId": "case-02",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 5731,
+      "promptTokens": 1698,
+      "totalTokens": 1911,
+      "context": [
+        "definition src/db/pool.ts pool",
+        "definition src/http/asyncRoute.ts asyncRoute",
+        "definition src/http/auth.ts currentUser",
+        "definition src/http/errors.ts HttpError",
+        "definition src/http/auth.ts User",
+        "definition src/http/auth.ts users"
+      ],
+      "findings": [
+        {
+          "file": "src/members/routes.ts",
+          "line": 19,
+          "category": "missing-authorization",
+          "severity": "high",
+          "explanation": "The new delete endpoint does not verify that the current user has the 'admin' role, allowing any authenticated member to delete other members from the account.",
+          "suggestedFix": "membersRouter.delete('/members/:id', requireRole('admin'), asyncRoute(async (req, res) => {"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This pull request adds a DELETE endpoint to remove members from an account by their ID. Overall, the implementation correctly checks the account ID and handles non-existent members, but lacks the necessary authorization check to ensure the user is an admin."
+    },
+    {
+      "caseId": "case-03",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 1072,
+      "promptTokens": 1361,
+      "totalTokens": 1433,
+      "context": [
+        "definition src/drafts/paths.ts draftPath"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 0,
+      "summary": "This change adds a loadDraft function to read saved user drafts from disk, correctly handling missing files by returning null. The implementation is clean and follows existing patterns."
+    },
+    {
+      "caseId": "case-05",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 5825,
+      "promptTokens": 1344,
+      "totalTokens": 1600,
+      "context": [
+        "definition src/catalog/data.ts Catalog",
+        "usage src/checkout/total.ts priceOf",
+        "definition src/catalog/data.ts CatalogItem"
+      ],
+      "findings": [
+        {
+          "file": "src/checkout/total.ts",
+          "line": 11,
+          "category": "broken-caller",
+          "severity": "high",
+          "explanation": "The caller `chargeAmount` in src/checkout/total.ts accumulates the return value of `priceOf` expecting euros (e.g. multiplying by 100 later on line 12). Since `priceOf` now returns price in cents directly, `chargeAmount` will end up multiplying the price in cents by 100 again, resulting in an incorrect total that is 100 times too large.",
+          "suggestedFix": "Update chargeAmount to treat the return value of priceOf as cents."
+        }
+      ],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 1,
+      "summary": "The pull request updates the `priceOf` function in the catalog service to return prices directly in cents rather than dividing by 100 to convert to euros. Overall, this correctly addresses floating-point rounding issues by working in whole cents."
+    },
+    {
+      "caseId": "case-07",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 6893,
+      "promptTokens": 2153,
+      "totalTokens": 2375,
+      "context": [
+        "definition src/http/asyncRoute.ts asyncRoute",
+        "definition src/http/auth.ts requireRole",
+        "definition src/orders/repository.ts findByCustomer",
+        "definition src/http/auth.ts User",
+        "definition src/http/auth.ts currentUser",
+        "definition src/orders/repository.ts Order",
+        "definition src/orders/repository.ts Paging"
+      ],
+      "findings": [
+        {
+          "file": "src/orders/repository.ts",
+          "line": 22,
+          "category": "off-by-one",
+          "severity": "medium",
+          "explanation": "When pages are numbered starting from 1, the offset for page 1 should be 0 (i.e., `(page - 1) * pageSize`). Calculating `page * pageSize` causes page 1 to skip the first `pageSize` elements and fetch page 2 instead.",
+          "suggestedFix": "[customerId, pageSize, (page - 1) * pageSize]"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 1,
+      "summary": "This pull request adds an admin-only endpoint to retrieve a customer's order history with pagination support. However, there is an off-by-one error in the pagination offset calculation within the repository function called by this route."
+    },
+    {
+      "caseId": "case-09",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 1906,
+      "promptTokens": 1811,
+      "totalTokens": 2026,
+      "context": [
+        "definition src/mail/sendMail.ts sendMail",
+        "definition src/invoices/store.ts InvoiceStore",
+        "definition src/mail/sendMail.ts Mail",
+        "definition src/mail/sendMail.ts MailResult",
+        "definition src/invoices/store.ts Invoice"
+      ],
+      "findings": [
+        {
+          "file": "src/invoices/reminders.ts",
+          "line": 12,
+          "category": "swallowed-error",
+          "severity": "medium",
+          "explanation": "The code calls invoices.markReminded regardless of whether sendMail successfully delivered the email or returned delivered: false. If sending fails, the invoice is still marked as reminded and will never receive another reminder.",
+          "suggestedFix": "const result = await sendMail({...}); if (result.delivered) { await invoices.markReminded(invoice.id, now); }"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This change adds a function to send email reminders for overdue invoices and mark them as reminded in the store. The overall implementation is clean, but it does not check whether the email delivery actually succeeded before marking the invoice as reminded."
+    },
+    {
+      "caseId": "case-18",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 5504,
+      "promptTokens": 1758,
+      "totalTokens": 1950,
+      "context": [
+        "definition src/queue/consume.ts consume",
+        "definition src/queue/consume.ts Queue",
+        "definition src/exports/render.ts renderExport",
+        "definition src/exports/types.ts ExportJob",
+        "definition src/exports/types.ts ExportSource",
+        "definition src/exports/render.ts lines"
+      ],
+      "findings": [
+        {
+          "file": "src/exports/render.ts",
+          "line": 3,
+          "category": "race-condition",
+          "severity": "high",
+          "explanation": "The lines array is defined globally and mutated in-place by renderExport without synchronization. When multiple export jobs run concurrently, they will overwrite and corrupt each other's data in the shared lines array.",
+          "suggestedFix": "Make lines a local variable inside renderExport instead of a module-level constant."
+        }
+      ],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 1,
+      "summary": "The pull request increases the export worker concurrency from 1 to 4 to process multiple jobs simultaneously. However, this introduces a race condition due to the shared global lines array used inside renderExport."
+    },
+    {
+      "caseId": "case-20",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 5037,
+      "promptTokens": 1319,
+      "totalTokens": 1543,
+      "context": [
+        "usage src/preferences/defaults.ts load"
+      ],
+      "findings": [
+        {
+          "file": "src/preferences/defaults.ts",
+          "line": 4,
+          "category": "broken-caller",
+          "severity": "high",
+          "explanation": "getOrCreate calls store.load(userId) expecting it to return null or undefined when a user has no preferences, so it can fall back to store.create. Since load now throws PreferencesNotFoundError instead of returning null, getOrCreate will throw an unhandled exception for new users instead of creating their default preferences.",
+          "suggestedFix": "Catch PreferencesNotFoundError in getOrCreate or update getOrCreate to handle the new return contract."
+        }
+      ],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 1,
+      "summary": "This change updates PreferencesStore.load to throw a PreferencesNotFoundError when no preferences row is found instead of returning null. However, this breaks callers like getOrCreate that rely on load returning null or undefined when creating new user preferences."
+    },
+    {
+      "caseId": "case-21",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 1677,
+      "promptTokens": 1441,
+      "totalTokens": 1728,
+      "context": [
+        "definition src/access/members.ts Member",
+        "definition src/access/roles.ts ROLE_RANK",
+        "definition src/http/errors.ts HttpError"
+      ],
+      "findings": [
+        {
+          "file": "src/pages/publish.ts",
+          "line": 10,
+          "category": "wrong-condition",
+          "severity": "high",
+          "explanation": "ROLE_RANK defines 'owner' as 0, 'admin' as 1, and 'editor' as 2, where lower numbers represent higher privileges. Checking if ROLE_RANK[member.role] < ROLE_RANK.editor actually restricts publishing to owners only, while allowing editors and viewers to be blocked incorrectly or vice-versa depending on the intended logic. Since owner is 0 and editor is 2, owner < editor (0 < 2) is true, but editor < editor (2 < 2) is false, so editors are incorrectly blocked.",
+          "suggestedFix": "if (ROLE_RANK[member.role] > ROLE_RANK.editor)"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This change updates the authorization check in publishPage to allow users with an editor role or higher to publish pages, using ROLE_RANK comparison. However, the role rank mapping assigns lower numbers to higher privileges, causing the comparison to invert the intended hierarchy."
+    },
+    {
+      "caseId": "case-26",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 1728,
+      "promptTokens": 1486,
+      "totalTokens": 1562,
+      "context": [
+        "definition src/settings.ts settings",
+        "definition src/settings.ts Settings",
+        "definition src/settings.ts name"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": false,
+      "located": false,
+      "falsePositives": 0,
+      "summary": "This pull request makes the webhook delivery timeout configurable by reading it from the settings object instead of using a hardcoded constant. Overall, the change is clean and achieves the objective."
+    },
+    {
+      "caseId": "case-29",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 5168,
+      "promptTokens": 1458,
+      "totalTokens": 1538,
+      "context": [
+        "definition src/lib/numbers.ts pad",
+        "definition src/lib/numbers.ts range",
+        "definition src/warehouse/racks.ts rackName",
+        "definition src/warehouse/racks.ts Rack"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 0,
+      "summary": "This change adds utility functions to generate shelf labels for warehouse racks, formatting them with padded numbers and joining them into sheets. The implementation correctly utilizes existing helper functions for ranges, padding, and rack naming."
+    },
+    {
+      "caseId": "case-32",
+      "run": 2,
+      "cached": true,
+      "latencyMs": 4208,
+      "promptTokens": 1171,
+      "totalTokens": 1379,
+      "context": [],
+      "findings": [
+        {
+          "file": "src/changelog/releases.ts",
+          "line": 21,
+          "category": "null-access",
+          "severity": "medium",
+          "explanation": "Using the non-null assertion operator on `VERSION_TAG.exec(release.tag)` will cause a runtime TypeError if a release tag does not match the strict `vX.Y.Z` format.",
+          "suggestedFix": "const match = VERSION_TAG.exec(release.tag);\n    if (!match) continue;\n    const [, major, minor] = match;"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This change introduces a helper function `groupByMinor` to group releases by their major and minor version using a regular expression. Overall, the implementation is clean and straightforward."
+    },
+    {
+      "caseId": "case-35",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 1687,
+      "promptTokens": 1661,
+      "totalTokens": 1866,
+      "context": [
+        "definition src/ledger/reader.ts openLedger",
+        "definition src/ledger/reader.ts LedgerRow",
+        "definition src/ledger/reader.ts LedgerReader"
+      ],
+      "findings": [
+        {
+          "file": "src/ledger/export.ts",
+          "line": 14,
+          "category": "resource-leak",
+          "severity": "high",
+          "explanation": "The ledger reader returned by openLedger acquires a database client connection that must be released by calling .close(), but exportLedger never calls it, causing connection leaks.",
+          "suggestedFix": "try { const ledger = await openLedger(accountId, BATCH_SIZE); ... } finally { await ledger.close(); }"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This change updates the ledger export logic to stream data in batches rather than loading it all into memory at once. However, it fails to release the database connection acquired by openLedger, resulting in a resource leak."
+    },
+    {
+      "caseId": "case-39",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 5401,
+      "promptTokens": 1551,
+      "totalTokens": 1626,
+      "context": [
+        "definition src/metrics.ts metrics",
+        "definition src/metrics.ts counters",
+        "definition src/metrics.ts timings",
+        "definition src/metrics.ts MAX_SAMPLES"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 0,
+      "summary": "This change adds metrics collection (request counter and duration histogram) to the search function using a try-finally block. Overall, the implementation is clean and correct."
+    },
+    {
+      "caseId": "case-40",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 5697,
+      "promptTokens": 1841,
+      "totalTokens": 2133,
+      "context": [
+        "definition src/logger.ts logger",
+        "definition src/payments/types.ts Gateway",
+        "definition src/payments/types.ts PaymentStore",
+        "definition src/logger.ts Fields",
+        "definition src/logger.ts write",
+        "definition src/payments/types.ts Payment"
+      ],
+      "findings": [
+        {
+          "file": "src/payments/service.ts",
+          "line": 18,
+          "category": "swallowed-error",
+          "severity": "high",
+          "explanation": "When the gateway refund throws an error, it is caught, logged, and execution continues to mark the payment as refunded in the database. This means failed gateway refunds will incorrectly result in successful database status updates and a return value claiming the payment was refunded.",
+          "suggestedFix": "    try {\n      await this.gateway.refund(payment.chargeId, payment.cents, { idempotencyKey: `refund:${payment.id}` });\n    } catch (err) {\n      logger.error('gateway refund failed', { paymentId: payment.id, error: String(err) });\n      throw err;\n    }"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This pull request adds payment refund functionality to the PaymentService by integrating a gateway refund call and updating the payment status in the database. Overall, it correctly orchestrates the gateway call, but it catches and swallows gateway errors, proceeding to mark the payment as refunded even if the gateway operation failed."
+    },
+    {
+      "caseId": "case-41",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 6115,
+      "promptTokens": 1563,
+      "totalTokens": 1641,
+      "context": [
+        "definition src/flags/store.ts flagStore",
+        "usage src/app.ts flagsRouter",
+        "definition src/flags/store.ts flags"
+      ],
+      "findings": [],
+      "invalidOutput": false,
+      "caught": null,
+      "located": null,
+      "falsePositives": 0,
+      "summary": "This pull request adds a new PUT endpoint to update the state of feature flags by name. The changes correctly validate input types and existence of the flag before updating the store."
+    },
+    {
+      "caseId": "case-44",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 6365,
+      "promptTokens": 1436,
+      "totalTokens": 1629,
+      "context": [
+        "definition src/status/state.ts status",
+        "usage src/app.ts statusRouter",
+        "definition src/status/state.ts maintenance"
+      ],
+      "findings": [
+        {
+          "file": "src/status/routes.ts",
+          "line": 10,
+          "category": "missing-authorization",
+          "severity": "high",
+          "explanation": "The new PUT endpoint is mounted on statusRouter before any authentication or role check middleware runs in app.ts, allowing unauthenticated users to toggle maintenance mode.",
+          "suggestedFix": "Ensure the statusRouter or the specific PUT route is protected by authentication and admin role verification middleware."
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "The pull request adds a new PUT endpoint at /status/maintenance to toggle maintenance mode dynamically over HTTP. Overall the change is clean, but it lacks authorization checks, allowing anyone to modify the maintenance state."
+    },
+    {
+      "caseId": "case-45",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 6858,
+      "promptTokens": 1649,
+      "totalTokens": 1883,
+      "context": [
+        "definition src/db/pool.ts pool",
+        "definition src/http/asyncRoute.ts asyncRoute"
+      ],
+      "findings": [
+        {
+          "file": "src/articles/repository.ts",
+          "line": 19,
+          "category": "off-by-one",
+          "severity": "high",
+          "explanation": "Multiplying `page` (which starts at 1) by `PAGE_SIZE` (20) means that for page 1, the offset is `1 * 20 = 20`, skipping the first 20 articles and returning the second page instead of the first.",
+          "suggestedFix": "[PAGE_SIZE, (page - 1) * PAGE_SIZE]"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "The pull request adds pagination to the public article list endpoint by accepting a query parameter and updating the SQL query with LIMIT and OFFSET. However, the offset calculation contains an off-by-one error where the first page uses an offset of 20 instead of 0."
+    },
+    {
+      "caseId": "case-46",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 6380,
+      "promptTokens": 1512,
+      "totalTokens": 1725,
+      "context": [
+        "definition src/cache/types.ts Cache",
+        "definition src/invitations/mailer.ts InvitationMailer"
+      ],
+      "findings": [
+        {
+          "file": "src/invitations/service.ts",
+          "line": 17,
+          "category": "race-condition",
+          "severity": "medium",
+          "explanation": "Checking the sent count with 'get' and then incrementing it with 'set' in separate operations under concurrency allows multiple parallel requests to bypass the daily limit.",
+          "suggestedFix": "Use the cache's atomic increment operation instead of get and set."
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "This change adds a rate-limiting mechanism to the invitation service to restrict workspaces to a maximum of 50 invitations per day using a shared cache. However, the check-then-act cache pattern introduces a race condition under concurrent requests, and the cache key relies on local server dates rather than UTC, which can cause inconsistencies."
+    },
+    {
+      "caseId": "case-51",
+      "run": 2,
+      "cached": false,
+      "latencyMs": 6901,
+      "promptTokens": 1587,
+      "totalTokens": 1787,
+      "context": [
+        "definition src/sessions/store.ts SessionStore",
+        "definition src/accounts/passwords.ts PasswordHasher",
+        "definition src/sessions/store.ts KeyValue"
+      ],
+      "findings": [
+        {
+          "file": "src/accounts/service.ts",
+          "line": 32,
+          "category": "missing-await",
+          "severity": "medium",
+          "explanation": "this.sessions.clear(account.id) returns a Promise that is not awaited, meaning session clearing happens concurrently with session creation and password updates, potentially allowing a cleared session to persist or throw an unhandled rejection.",
+          "suggestedFix": "await this.sessions.clear(account.id);"
+        }
+      ],
+      "invalidOutput": false,
+      "caught": true,
+      "located": true,
+      "falsePositives": 0,
+      "summary": "The pull request adds a changePassword method to AccountService that verifies the current password, updates the hash, clears existing sessions, and creates a new session. Overall, the implementation is clean and correctly structured."
+    }
+  ]
+}
