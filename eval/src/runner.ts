@@ -3,6 +3,7 @@ import { runReview } from '../../apps/backend/src/ai.js';
 import { GeminiClient, type RawGenerate } from '../../apps/backend/src/ai/client.js';
 import { InvalidModelOutputError } from '../../apps/backend/src/ai/errors.js';
 import type { ReviewOutput } from '../../apps/backend/src/ai/findings.js';
+import { buildReviewContext, type ContextSnippet } from '../../apps/backend/src/review/context.js';
 import type { EvalCase } from './cases.js';
 import type { CaseOutcome } from './score.js';
 import { cachingTransport, QuotaExhaustedError, type TransportOptions } from './transport.js';
@@ -15,11 +16,15 @@ const sha256 = (text: string) => createHash('sha256').update(text).digest('hex')
 export interface ReviewSettings {
   model: string;
   maxDiffChars: number;
+  /** Token budget for repository context; 0 reviews the diff alone. */
+  contextTokens: number;
 }
 
 export interface RecordedOutcome extends CaseOutcome {
   run: number;
   cached: boolean;
+  /** Where the related code came from, as "relation file symbol". */
+  context: string[];
   review: Pick<ReviewOutput, 'summary'> | null;
 }
 
@@ -30,6 +35,7 @@ export async function reviewCase(
   settings: ReviewSettings,
   transport: TransportOptions,
 ): Promise<RecordedOutcome> {
+  const context = settings.contextTokens > 0 ? await caseContext(evalCase, settings.contextTokens) : [];
   let latencyMs = 0;
   let cached = false;
   const usage = { promptTokens: 0, totalTokens: 0 };
@@ -39,9 +45,12 @@ export async function reviewCase(
     maxRetries: 0,
     generate: cachingTransport(transport, run, (info) => ({ latencyMs, cached } = info)),
   });
-  const base = () => ({ caseId: evalCase.id, run, cached, latencyMs, ...usage });
+  const base = () => ({
+    caseId: evalCase.id, run, cached, latencyMs, ...usage,
+    context: context.map((s) => `${s.relation} ${s.file} ${s.symbol}`),
+  });
   try {
-    const { review } = await runReview(llm, { title: evalCase.title, body: evalCase.body, diff: evalCase.diff }, {
+    const { review } = await runReview(llm, { title: evalCase.title, body: evalCase.body, diff: evalCase.diff, context }, {
       maxDiffChars: settings.maxDiffChars,
       boundary: sha256(evalCase.id).slice(0, 16),
       onCall: (call) => {
@@ -54,6 +63,17 @@ export async function reviewCase(
     if (err instanceof InvalidModelOutputError) return { ...base(), findings: [], invalidOutput: true, review: null };
     throw quotaCause(err) ?? err;
   }
+}
+
+/** What production fetches from GitHub, taken from the fixture's "after" tree. */
+export function caseContext(evalCase: EvalCase, maxTokens: number): Promise<ContextSnippet[]> {
+  return buildReviewContext(evalCase.diff, {
+    paths: [...evalCase.after.keys()],
+    read: async (paths) => new Map(paths.flatMap((path) => {
+      const text = evalCase.after.get(path);
+      return text === undefined ? [] : [[path, text] as const];
+    })),
+  }, { maxTokens });
 }
 
 function quotaCause(err: unknown): QuotaExhaustedError | null {
@@ -102,6 +122,8 @@ export async function promptHash(settings: ReviewSettings): Promise<string> {
   };
   const llm = new GeminiClient({ model: 'capture', timeoutMs: 10_000, maxRetries: 0, generate: capture });
   const diff = 'diff --git a/a.ts b/a.ts\n--- a/a.ts\n+++ b/a.ts\n@@ -1 +1 @@\n-a\n+b\n';
-  await runReview(llm, { title: 'title', body: 'body', diff }, { maxDiffChars: settings.maxDiffChars, boundary: 'boundary' });
+  const context: ContextSnippet[] =
+    settings.contextTokens > 0 ? [{ file: 'b.ts', startLine: 1, relation: 'usage', symbol: 'b', code: '    1 b' }] : [];
+  await runReview(llm, { title: 'title', body: 'body', diff, context }, { maxDiffChars: settings.maxDiffChars, boundary: 'boundary' });
   return sha256(sent).slice(0, 12);
 }

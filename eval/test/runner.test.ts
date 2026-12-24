@@ -8,7 +8,7 @@ import { loadCase, loadSplits, type EvalCase } from '../src/cases.js';
 import { promptHash, reviewCase, runCases, type RecordedOutcome } from '../src/runner.js';
 import { Pacer, parseRateLimit, QuotaExhaustedError, type TransportOptions } from '../src/transport.js';
 
-const settings = { model: 'fake', maxDiffChars: 12_000 };
+const settings = { model: 'fake', maxDiffChars: 12_000, contextTokens: 0 };
 const good = {
   text: JSON.stringify({ summary: 's', positive: 'p', findings: [] }),
   usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 5, totalTokenCount: 17 },
@@ -125,13 +125,18 @@ describe('prompts', () => {
     const { dev, heldout } = loadSplits();
     for (const id of [...dev, ...heldout]) {
       let sent = '';
-      await reviewCase(loadCase(id), 0, settings, transport(async (request) => {
+      await reviewCase(loadCase(id), 0, { ...settings, contextTokens: 3_000 }, transport(async (request) => {
         sent = JSON.stringify(request);
         return good;
       }));
       expect(sent).toContain(JSON.stringify(loadCase(id).title).slice(1, -1));
       for (const secret of [id, answers[id]!.why, 'acceptedCategories', 'heldout']) expect(sent).not.toContain(secret);
     }
+  });
+
+  it('are unchanged from the saved baseline when context is off', async () => {
+    expect(await promptHash(settings)).toBe('576a20c73a38');
+    expect(await promptHash({ ...settings, contextTokens: 3_000 })).not.toBe('576a20c73a38');
   });
 
   it('have a stable hash', async () => {

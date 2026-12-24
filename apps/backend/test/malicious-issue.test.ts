@@ -8,6 +8,7 @@ import type { QueueJob } from 'shared';
 vi.mock('../src/github.js', () => ({
   isGitHubConfigured: () => true,
   getIssueDetails: vi.fn(),
+  repositoryFiles: vi.fn(),
   getPullRequestDiff: vi.fn(),
   postIssueComment: vi.fn(),
   postPRReview: vi.fn(),

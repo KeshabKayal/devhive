@@ -1,10 +1,11 @@
 import type { AgentStatusUpdate, QueueJob } from 'shared';
 import { broadcast } from './ws.js';
-import { generateCodeForIssue, reviewPullRequest, generateDocumentation } from './ai.js';
+import { generateCodeForIssue, reviewPullRequest, reviewContextTokens, generateDocumentation } from './ai.js';
 import {
   isGitHubConfigured,
   getIssueDetails,
   getPullRequestDiff,
+  repositoryFiles,
   postIssueComment,
   postPRReview,
   createBranch,
@@ -16,6 +17,7 @@ import {
   jobMarker,
 } from './github.js';
 import { checkWritablePath } from './agents/pathGuard.js';
+import { buildReviewContext, type ContextSnippet } from './review/context.js';
 import { NonRetryableError } from './errors.js';
 import { errorMessage } from './logger.js';
 import { publicErrorMessage } from './ai/errors.js';
@@ -23,6 +25,9 @@ import type { AgentContext, AgentResult } from './jobs/worker.js';
 
 /** Lines of model output echoed to the live log (the full text goes to GitHub). */
 const MAX_ECHO_LINES = 60;
+
+/** Repository context is optional: past this, review the diff alone. */
+const CONTEXT_TIMEOUT_MS = 20_000;
 
 function parseRepo(fullName: string): { owner: string; repo: string } {
   const [owner, repo] = fullName.split('/');
@@ -153,7 +158,7 @@ export async function runAgentJob(job: QueueJob, { signal, onLlmCall }: AgentCon
       }
     } else if (job.type === 'code-review' || job.type === 'auto-document') {
       const prNumber = pull_request?.number;
-      const input: { title: string; body: string | null; diff?: string } = {
+      const input: { title: string; body: string | null; diff?: string; context?: ContextSnippet[] } = {
         title: pull_request?.title ?? 'Untitled PR',
         body: pull_request?.body ?? null,
       };
@@ -175,6 +180,19 @@ export async function runAgentJob(job: QueueJob, { signal, onLlmCall }: AgentCon
           ? await findReviewWithMarker(owner, repo, prNumber, marker)
           : await findCommentWithMarker(owner, repo, prNumber, marker);
         if (existing) return done(existing);
+      }
+
+      const headSha = pull_request?.head?.sha;
+      const contextTokens = reviewContextTokens();
+      if (isReview && useGitHub && input.diff && headSha && contextTokens > 0) {
+        try {
+          const files = await repositoryFiles(owner, repo, headSha, AbortSignal.any([signal, AbortSignal.timeout(CONTEXT_TIMEOUT_MS)]));
+          input.context = await buildReviewContext(input.diff, files, { maxTokens: contextTokens });
+          sendLog(`Found ${input.context.length} related snippet(s) outside the diff.`);
+        } catch (err) {
+          signal.throwIfAborted();
+          sendLog(`⚠️ Could not load related code, reviewing the diff only: ${errorMessage(err)}`);
+        }
       }
 
       sendLog(`${isReview ? 'Reviewing' : 'Documenting merged'} PR: "${input.title}"`);

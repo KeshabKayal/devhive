@@ -1,4 +1,5 @@
 import { Octokit } from '@octokit/rest';
+import type { RepoFiles } from './review/context.js';
 
 // ──────────────────────────────────────────────
 // Octokit Client Setup
@@ -72,6 +73,48 @@ export async function getPullRequestDiff(
 
   // When format=diff, data is returned as a string
   return data as unknown as string;
+}
+
+const MAX_CONTEXT_FILE_BYTES = 100_000;
+const BLOBS_PER_QUERY = 40;
+
+/**
+ * Read access to a repository at one commit: the file list in one request, then
+ * contents in batches by blob id. Symlinks and submodules are left out.
+ */
+export async function repositoryFiles(owner: string, repo: string, sha: string, signal?: AbortSignal): Promise<RepoFiles> {
+  const octokit = getOctokit();
+  const { data } = await octokit.git.getTree({ owner, repo, tree_sha: sha, recursive: 'true', request: { signal } });
+  const blobs = new Map<string, string>();
+  for (const { path, type, mode, size, sha: oid } of data.tree) {
+    if (type === 'blob' && mode !== '120000' && path && oid && (size ?? 0) <= MAX_CONTEXT_FILE_BYTES) blobs.set(path, oid);
+  }
+
+  return {
+    paths: [...blobs.keys()],
+    async read(paths) {
+      const wanted = paths.filter((path) => blobs.has(path));
+      const contents = new Map<string, string>();
+      for (let i = 0; i < wanted.length; i += BLOBS_PER_QUERY) {
+        const batch = wanted.slice(i, i + BLOBS_PER_QUERY);
+        const variables = batch.map((_, n) => `$o${n}: GitObjectID!`).join(', ');
+        const fields = batch.map((_, n) => `f${n}: object(oid: $o${n}) { ... on Blob { text isTruncated } }`).join(' ');
+        const { repository } = await octokit.graphql<{
+          repository: Record<string, { text?: string | null; isTruncated?: boolean } | null>;
+        }>(`query($owner: String!, $repo: String!, ${variables}) { repository(owner: $owner, name: $repo) { ${fields} } }`, {
+          owner,
+          repo,
+          ...Object.fromEntries(batch.map((path, n) => [`o${n}`, blobs.get(path)])),
+          request: { signal },
+        });
+        batch.forEach((path, n) => {
+          const blob = repository[`f${n}`];
+          if (typeof blob?.text === 'string' && !blob.isTruncated) contents.set(path, blob.text);
+        });
+      }
+      return contents;
+    },
+  };
 }
 
 // ──────────────────────────────────────────────

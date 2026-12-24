@@ -8,6 +8,7 @@ import type { QueueJob } from 'shared';
 vi.mock('../src/github.js', () => ({
   isGitHubConfigured: () => true,
   getIssueDetails: vi.fn(async () => ({ title: 'Add a helper', body: 'Please add src/utils/sum.ts', comments: [] })),
+  repositoryFiles: vi.fn(),
   getPullRequestDiff: vi.fn(async () => 'diff --git a/src/a.ts b/src/a.ts\n+export const a = 1;'),
   postIssueComment: vi.fn(async () => 'https://github.com/octo/sandbox/pull/11#issuecomment-new'),
   postPRReview: vi.fn(async () => 'https://github.com/octo/sandbox/pull/11#pullrequestreview-new'),

@@ -4,6 +4,7 @@ import { ALLOWED_EXTENSIONS, ALLOWED_ROOTS } from '../agents/pathGuard.js';
 import { numberDiffLines } from './diff.js';
 import { InvalidModelOutputError } from './errors.js';
 import { FINDING_CATEGORIES } from './findings.js';
+import type { ContextSnippet } from '../review/context.js';
 
 /**
  * Prompt construction for the three agents.
@@ -120,7 +121,15 @@ export interface PullRequestInput {
   title: string;
   body: string | null;
   diff?: string;
+  /** Code from outside the diff (review only). As untrusted as the diff itself. */
+  context?: ContextSnippet[];
 }
+
+const CONTEXT_RULES = `"related_code" holds unchanged code from the same repository: definitions the changed code uses, and code that
+uses what changed. Check the change against it: what the called code really does, returns and expects, and whether
+existing users still work. It may be incomplete. Report only defects caused by this change, at the changed line.
+
+`;
 
 export function buildReviewPrompt(pr: PullRequestInput, boundary?: string): { system: string; prompt: string } {
   const categories = Object.entries(FINDING_CATEGORIES)
@@ -147,13 +156,16 @@ ${categories}
 Report real defects only: no style preferences, no praise, no requests for tests or documentation, and nothing you
 cannot justify from the code. An empty "findings" array is the right answer for a correct change.
 
-${SECURITY_RULES}`;
+${pr.context?.length ? CONTEXT_RULES : ''}${SECURITY_RULES}`;
   const prompt = `Review this pull request.\n\n${fenceUntrusted(
     'pull_request',
     {
       title: pr.title,
       description: pr.body ?? '',
       diff: pr.diff === undefined ? '(diff unavailable)' : numberDiffLines(pr.diff),
+      ...(pr.context?.length
+        ? { related_code: pr.context.map(({ file, relation, symbol, code }) => ({ file, relation, symbol, code })) }
+        : {}),
     },
     boundary,
   )}`;

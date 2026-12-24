@@ -43,6 +43,7 @@ async function main(): Promise<void> {
     timeoutMs: env.GEMINI_TIMEOUT_MS,
     maxRetries: env.GEMINI_MAX_RETRIES,
     maxDiffChars: env.MAX_DIFF_CHARS,
+    reviewContextTokens: env.REVIEW_CONTEXT === 'on' ? env.REVIEW_CONTEXT_MAX_TOKENS : 0,
   });
 
   // ── Database + queue ───────────────────────────

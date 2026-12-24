@@ -14,6 +14,7 @@ import {
 
 let client: GeminiClient | null = null;
 let maxDiffChars = 12_000;
+let contextTokens = 0;
 
 /** Called once at startup with the validated configuration. */
 export function configureAI(options: {
@@ -22,6 +23,8 @@ export function configureAI(options: {
   timeoutMs: number;
   maxRetries: number;
   maxDiffChars: number;
+  /** Token budget for repository context in reviews; 0 reviews the diff alone. */
+  reviewContextTokens?: number;
 }): void {
   client = GeminiClient.fromApiKey(options.apiKey, {
     model: options.model,
@@ -29,11 +32,16 @@ export function configureAI(options: {
     maxRetries: options.maxRetries,
   });
   maxDiffChars = options.maxDiffChars;
+  contextTokens = options.reviewContextTokens ?? 0;
 }
 
+/** 0 when repository context is switched off. */
+export const reviewContextTokens = (): number => contextTokens;
+
 /** Test hook: use a pre-built client (e.g. one with a fake transport). */
-export function setAIClient(c: GeminiClient, options: { maxDiffChars?: number } = {}): void {
+export function setAIClient(c: GeminiClient, options: { maxDiffChars?: number; reviewContextTokens?: number } = {}): void {
   client = c;
+  contextTokens = options.reviewContextTokens ?? 0;
   if (options.maxDiffChars) maxDiffChars = options.maxDiffChars;
 }
 

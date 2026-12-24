@@ -32,6 +32,7 @@ const AZURE_MAX_STOP_SECONDS = 120;
 /** Also used by the eval harness, so it measures what production runs by default. */
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 export const DEFAULT_MAX_DIFF_CHARS = 12_000;
+export const DEFAULT_REVIEW_CONTEXT_MAX_TOKENS = 3_000;
 
 const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 
@@ -57,6 +58,9 @@ const baseSchema = z.object({
   DATABASE_CA_CERT: optionalString,
   MAX_QUEUE_SIZE: intWithDefault(50),
   MAX_DIFF_CHARS: intWithDefault(DEFAULT_MAX_DIFF_CHARS, 1_000),
+  /** Give the reviewer related code from outside the diff (imported definitions, callers). */
+  REVIEW_CONTEXT: z.preprocess(emptyToUndefined, z.enum(['on', 'off']).default('off')),
+  REVIEW_CONTEXT_MAX_TOKENS: intWithDefault(DEFAULT_REVIEW_CONTEXT_MAX_TOKENS, 100),
   /** How long a running job may keep going after SIGTERM before it is aborted and requeued. */
   SHUTDOWN_GRACE_MS: intWithDefault(25_000, 0),
 

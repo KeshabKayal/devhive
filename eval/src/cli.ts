@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { GoogleGenAI } from '@google/genai';
-import { DEFAULT_GEMINI_MODEL, DEFAULT_MAX_DIFF_CHARS } from '../../apps/backend/src/config/env.js';
+import { DEFAULT_GEMINI_MODEL, DEFAULT_MAX_DIFF_CHARS, DEFAULT_REVIEW_CONTEXT_MAX_TOKENS } from '../../apps/backend/src/config/env.js';
 import { errorMessage } from '../../apps/backend/src/logger.js';
 import { loadAnswers } from './answers.js';
 import { EVAL_DIR, FIXTURES_DIR, loadCase, loadSplits, readTree, SPLITS, type Split } from './cases.js';
@@ -16,6 +16,8 @@ import { Pacer, QuotaExhaustedError, type TransportOptions } from './transport.j
 
 const USAGE = `Usage: npm run eval -- [options]
   --set dev|heldout|all   cases to run (default dev; keep heldout for final comparisons)
+  --context on|off        add related code from outside the diff (default off)
+  --context-tokens N      budget for it (default: the production default)
   --runs N                passes over the set (default 3)
   --label NAME            name used in the results file (default "run")
   --rpm N                 request starts per minute (default 15)
@@ -45,6 +47,8 @@ async function main(argv: string[]): Promise<number> {
     args: argv,
     options: {
       set: { type: 'string', default: 'dev' },
+      context: { type: 'string', default: 'off' },
+      'context-tokens': { type: 'string', default: String(DEFAULT_REVIEW_CONTEXT_MAX_TOKENS) },
       runs: { type: 'string', default: '3' },
       label: { type: 'string', default: 'run' },
       rpm: { type: 'string', default: '15' },
@@ -56,6 +60,7 @@ async function main(argv: string[]): Promise<number> {
   const sets = values.set === 'all' ? [...SPLITS] : SPLITS.filter((s) => s === values.set);
   if (sets.length === 0) throw new Error(`Unknown set "${values.set}"\n${USAGE}`);
   if (!/^[\w-]+$/.test(values.label)) throw new Error('--label may only contain letters, digits, "-" and "_"');
+  if (values.context !== 'on' && values.context !== 'off') throw new Error('--context must be "on" or "off"');
   const runs = positiveInt('runs', values.runs);
   const concurrency = positiveInt('concurrency', values.concurrency);
 
@@ -65,6 +70,7 @@ async function main(argv: string[]): Promise<number> {
   const settings: ReviewSettings = {
     model: process.env.EVAL_GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL,
     maxDiffChars: DEFAULT_MAX_DIFF_CHARS,
+    contextTokens: values.context === 'on' ? positiveInt('context-tokens', values['context-tokens']) : 0,
   };
   const sdk = new GoogleGenAI({ apiKey });
   const transport: TransportOptions = {
@@ -82,7 +88,7 @@ async function main(argv: string[]): Promise<number> {
     uncommittedChanges: git('status', '--porcelain', '--', '../apps/backend/src', 'src', 'fixtures', 'answers.json', 'split.json') !== '',
     fixturesHash: fixturesHash(),
     scorerVersion: SCORER_VERSION,
-    settings: { maxDiffChars: settings.maxDiffChars },
+    settings: { maxDiffChars: settings.maxDiffChars, contextTokens: settings.contextTokens },
   };
 
   for (const set of sets) {
@@ -111,7 +117,7 @@ async function evaluate(
   },
 ): Promise<void> {
   const cases = loadSplits()[set].map(loadCase);
-  print(`${set}: ${cases.length} cases × ${o.runs} runs with ${o.settings.model}`);
+  print(`${set}: ${cases.length} cases × ${o.runs} runs with ${o.settings.model}, context ${o.settings.contextTokens || 'off'}`);
   const passes = await runCases({
     cases,
     runs: o.runs,
