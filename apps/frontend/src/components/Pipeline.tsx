@@ -1,7 +1,7 @@
 import { ArrowUpRight } from 'lucide-react';
 import { useNow } from '../hooks/useNow';
 import { formatDuration, formatElapsed } from '../lib/format';
-import type { PipelineView, Stage } from '../lib/pipeline';
+import { detailAt, type PipelineView, type Stage } from '../lib/pipeline';
 import { StatusIcon } from './StatusMark';
 
 const STATE_TEXT: Record<Stage['state'], string> = {
@@ -14,7 +14,7 @@ const STATE_TEXT: Record<Stage['state'], string> = {
   failed: 'Failed',
 };
 
-function StageCell({ stage, now, track }: { stage: Stage; now: number; track: 'on' | 'off' | null }) {
+function StageCell({ stage, detail, now, track }: { stage: Stage; detail: string; now: number; track: 'on' | 'off' | null }) {
   const clock =
     stage.state === 'running' && stage.startedAt
       ? formatElapsed(now - new Date(stage.startedAt).getTime())
@@ -39,12 +39,12 @@ function StageCell({ stage, now, track }: { stage: Stage; now: number; track: 'o
       <p className="stage-detail">
         {stage.href ? (
           <a href={stage.href} target="_blank" rel="noopener noreferrer">
-            {stage.detail}
+            {detail}
             <ArrowUpRight size={13} aria-hidden="true" />
             <span className="sr-only"> (opens GitHub)</span>
           </a>
         ) : (
-          stage.detail
+          detail
         )}
       </p>
     </li>
@@ -52,12 +52,13 @@ function StageCell({ stage, now, track }: { stage: Stage; now: number; track: 'o
 }
 
 export function Pipeline({ view, loading = false }: { view: PipelineView; loading?: boolean }) {
-  const running = view.stages.some((s) => s.state === 'running');
-  const now = useNow(running);
+  // Queued counts too: a long wait changes the text.
+  const ticking = view.stages.some((s) => s.state === 'running' || s.state === 'queued');
+  const now = useNow(ticking);
   return (
     <ol className="pipeline" aria-label="Latest run" aria-busy={loading}>
       {view.stages.map((stage, i) => (
-        <StageCell key={stage.key} stage={stage} now={now} track={i < view.connectors.length ? (view.connectors[i] ? 'on' : 'off') : null} />
+        <StageCell key={stage.key} stage={stage} detail={detailAt(stage, view.isDemo, now)} now={now} track={i < view.connectors.length ? (view.connectors[i] ? 'on' : 'off') : null} />
       ))}
     </ol>
   );

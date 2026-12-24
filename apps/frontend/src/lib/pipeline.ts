@@ -14,6 +14,8 @@ export interface Stage {
   linkLabel: string | null;
   /** For a running clock. */
   startedAt: string | null;
+  /** When its job was accepted; null while the stage has none. */
+  createdAt: string | null;
   durationMs: number | null;
   attempts: number;
 }
@@ -43,6 +45,17 @@ const WORKING_TEXT: Record<StageKey, string> = {
 };
 
 export const RETRYING_TEXT = 'Temporary problem, retrying automatically';
+export const WAITING_FOR_WORKER_TEXT = 'Waiting for a worker, your run is saved';
+/** A free worker picks a job up within about 2 seconds, so a longer wait needs explaining. */
+const WAITING_FOR_WORKER_MS = 15_000;
+
+/** The line under a stage's state; explains a demo that has been queued for a while. */
+export function detailAt(stage: Stage, isDemo: boolean, now: number): string {
+  const slow =
+    isDemo && stage.state === 'queued' && stage.createdAt !== null &&
+    now - new Date(stage.createdAt).getTime() > WAITING_FOR_WORKER_MS;
+  return slow ? WAITING_FOR_WORKER_TEXT : stage.detail;
+}
 
 function stateOf(job: JobSummary): StageState {
   switch (job.status) {
@@ -81,13 +94,14 @@ function fromJob(
     href: state === 'done' ? job.resultUrl : null,
     linkLabel: state === 'done' && job.resultUrl ? done.linkLabel : null,
     startedAt: job.startedAt,
+    createdAt: job.createdAt,
     durationMs: job.durationMs,
     attempts: job.attempts,
   };
 }
 
 function waiting(key: StageKey, label: string, detail: string): Stage {
-  return { key, label, state: 'waiting', detail, href: null, linkLabel: null, startedAt: null, durationMs: null, attempts: 0 };
+  return { key, label, state: 'waiting', detail, href: null, linkLabel: null, startedAt: null, createdAt: null, durationMs: null, attempts: 0 };
 }
 
 const newest = (jobs: readonly JobSummary[]) =>

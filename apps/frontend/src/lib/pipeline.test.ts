@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { JobSummary } from 'shared';
-import { buildPipeline, RETRYING_TEXT } from './pipeline';
+import { buildPipeline, detailAt, RETRYING_TEXT, WAITING_FOR_WORKER_TEXT } from './pipeline';
 import { formatDuration, formatElapsed, prNumberFromUrl } from './format';
 
 const metrics = { model: null, promptTokens: null, completionTokens: null, totalTokens: null, costUsd: null, llmLatencyMs: null };
@@ -24,6 +24,27 @@ const job = (over: Partial<JobSummary>): JobSummary => ({
 });
 
 const states = (jobs: JobSummary[]) => buildPipeline(jobs).stages.map((s) => s.state);
+
+describe('detailAt', () => {
+  const pr = (over: Partial<JobSummary>) => {
+    const j = job(over);
+    const view = buildPipeline([j]);
+    return (seconds: number) => detailAt(view.stages[1], view.isDemo, new Date(j.createdAt).getTime() + seconds * 1000);
+  };
+
+  it('says the run is saved once a demo has waited more than 15 seconds', () => {
+    const at = pr({ status: 'queued' });
+    expect(at(1)).toBe('Queued');
+    expect(at(15)).toBe('Queued');
+    expect(at(16)).toBe('Waiting for a worker, your run is saved');
+  });
+
+  it('leaves other states and non-demo runs alone', () => {
+    expect(pr({ status: 'running', attempts: 1, startedAt: new Date().toISOString() })(60)).not.toBe(WAITING_FOR_WORKER_TEXT);
+    expect(pr({ status: 'queued', attempts: 1, error: 'busy' })(60)).toBe(RETRYING_TEXT);
+    expect(pr({ status: 'queued', source: 'webhook' })(60)).toBe('Queued');
+  });
+});
 
 describe('buildPipeline', () => {
   it('shows every stage waiting before anything has run', () => {
