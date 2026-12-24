@@ -1,0 +1,28 @@
+diff --git a/src/webhooks/deliver.ts b/src/webhooks/deliver.ts
+index ce7165f..5b57d96 100644
+--- a/src/webhooks/deliver.ts
++++ b/src/webhooks/deliver.ts
+@@ -1,4 +1,5 @@
+ import { createHmac } from 'node:crypto';
++import { settings } from '../settings.js';
+ 
+ export interface Delivery {
+   url: string;
+@@ -6,8 +7,6 @@ export interface Delivery {
+   payload: unknown;
+ }
+ 
+-const TIMEOUT_MS = 5_000;
+-
+ export async function deliver({ url, secret, payload }: Delivery): Promise<number> {
+   const body = JSON.stringify(payload);
+   const signature = createHmac('sha256', secret).update(body).digest('hex');
+@@ -15,7 +14,7 @@ export async function deliver({ url, secret, payload }: Delivery): Promise<numbe
+     method: 'POST',
+     headers: { 'content-type': 'application/json', 'x-signature': signature },
+     body,
+-    signal: AbortSignal.timeout(TIMEOUT_MS),
++    signal: AbortSignal.timeout(settings.webhooks.timeoutMs),
+   });
+   return response.status;
+ }

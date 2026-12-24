@@ -1,0 +1,4 @@
+{
+  "title": "Simplify the post visibility check",
+  "body": "Flattens the nested conditions into one early return per case. No change in behaviour."
+}

@@ -1,0 +1,17 @@
+diff --git a/src/audit/activity.ts b/src/audit/activity.ts
+new file mode 100644
+index 0000000..27d6143
+--- /dev/null
++++ b/src/audit/activity.ts
+@@ -0,0 +1,11 @@
++import { readLines } from '../files/readLines.js';
++import { parseEvent } from './events.js';
++
++export async function eventsPerUser(path: string): Promise<Map<string, number>> {
++  const counts = new Map<string, number>();
++  for await (const line of readLines(path)) {
++    const event = parseEvent(line);
++    if (event) counts.set(event.userId, (counts.get(event.userId) ?? 0) + 1);
++  }
++  return counts;
++}

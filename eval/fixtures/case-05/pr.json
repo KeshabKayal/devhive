@@ -1,0 +1,4 @@
+{
+  "title": "Return prices in cents from the catalog",
+  "body": "Floating point euros caused rounding differences in the catalog service. Work in whole cents."
+}

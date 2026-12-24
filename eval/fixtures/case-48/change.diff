@@ -1,0 +1,17 @@
+diff --git a/src/reports/bundle.ts b/src/reports/bundle.ts
+new file mode 100644
+index 0000000..e102080
+--- /dev/null
++++ b/src/reports/bundle.ts
+@@ -0,0 +1,11 @@
++import { createWorkspace } from '../files/workspace.js';
++import type { Zipper } from '../files/zip.js';
++import { renderReport, type Report } from './render.js';
++
++export async function bundleReports(zipper: Zipper, reports: Report[]): Promise<Buffer> {
++  const workspace = await createWorkspace();
++  for (const report of reports) {
++    await workspace.add(`report-${report.id}.csv`, renderReport(report));
++  }
++  return zipper.directory(workspace.path);
++}

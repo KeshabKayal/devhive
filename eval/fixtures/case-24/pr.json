@@ -1,0 +1,4 @@
+{
+  "title": "Count audit events per user",
+  "body": "Adds the numbers for the new activity widget. Reads the log line by line because it can be several gigabytes."
+}

@@ -1,0 +1,4 @@
+{
+  "title": "Return distances in metres",
+  "body": "Kilometres as floats lost precision for short trips. `tripDistance` now returns whole metres and its callers format them."
+}

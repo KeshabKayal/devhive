@@ -1,0 +1,4 @@
+{
+  "title": "Count searches and time them",
+  "body": "Adds a counter and a duration histogram to the search endpoint, so we can see whether the new index helps."
+}

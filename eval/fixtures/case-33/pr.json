@@ -1,0 +1,4 @@
+{
+  "title": "Stream import progress to the browser",
+  "body": "Replaces polling with server-sent events. A comment line every 15 seconds keeps proxies from closing the connection."
+}

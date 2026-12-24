@@ -1,0 +1,27 @@
+diff --git a/src/drafts/files.ts b/src/drafts/files.ts
+index 0027587..743e093 100644
+--- a/src/drafts/files.ts
++++ b/src/drafts/files.ts
+@@ -1,4 +1,4 @@
+-import { rename, writeFile } from 'node:fs/promises';
++import { readFile, rename, writeFile } from 'node:fs/promises';
+ import { randomUUID } from 'node:crypto';
+ import { draftPath } from './paths.js';
+ 
+@@ -8,3 +8,16 @@ export async function saveDraft(directory: string, userId: string, text: string)
+   await writeFile(pending, text);
+   await rename(pending, path);
+ }
++
++function isMissingFile(err: unknown): boolean {
++  return err instanceof Error && 'code' in err && err.code === 'ENOENT';
++}
++
++export async function loadDraft(directory: string, userId: string): Promise<string | null> {
++  try {
++    return await readFile(draftPath(directory, userId), 'utf8');
++  } catch (err) {
++    if (isMissingFile(err)) return null;
++    throw err;
++  }
++}

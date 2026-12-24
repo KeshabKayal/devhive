@@ -1,0 +1,4 @@
+{
+  "title": "Use the last known exchange rates when the provider is down",
+  "body": "Checkout fails when the rates provider has an outage. Fall back to the rates that the nightly sync job stores."
+}

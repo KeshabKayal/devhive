@@ -1,0 +1,4 @@
+{
+  "title": "Let agents sort the ticket queue",
+  "body": "Adds `?sort=` and `?dir=` to the ticket list so agents can order by any column shown in the table."
+}

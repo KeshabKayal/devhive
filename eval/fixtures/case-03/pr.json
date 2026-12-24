@@ -1,0 +1,4 @@
+{
+  "title": "Read saved drafts from disk",
+  "body": "Restores the draft a user was writing before a restart. Most users have none."
+}

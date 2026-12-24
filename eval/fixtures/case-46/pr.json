@@ -1,0 +1,4 @@
+{
+  "title": "Limit invitations to 50 per workspace per day",
+  "body": "Stops a compromised account from mailing thousands of people. The counter lives in the shared cache and expires after a day."
+}

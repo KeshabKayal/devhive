@@ -1,0 +1,4 @@
+{
+  "title": "Send password reset links",
+  "body": "Adds the \"forgot password\" flow: look up the user by email, store a one-hour token and email the link."
+}

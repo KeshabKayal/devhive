@@ -1,0 +1,4 @@
+{
+  "title": "Download a document's original file",
+  "body": "Adds a download endpoint next to the metadata one. It redirects to a signed URL that is valid for one minute."
+}

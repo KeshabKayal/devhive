@@ -1,0 +1,4 @@
+{
+  "title": "Email reminders for overdue invoices",
+  "body": "Runs once a day. Each overdue invoice gets one reminder, tracked with `remindedAt`."
+}

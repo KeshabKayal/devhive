@@ -1,0 +1,4 @@
+{
+  "title": "Retry label requests when the carrier API is overloaded",
+  "body": "The carrier returns 429 or a 5xx during peak hours. Try again a few times before giving up."
+}

@@ -1,0 +1,4 @@
+{
+  "title": "Bundle report files into one download",
+  "body": "Users had to download each report separately. Write them to a workspace, zip it and return the archive."
+}

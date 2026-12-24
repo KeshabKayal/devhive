@@ -1,0 +1,33 @@
+diff --git a/src/trips/distance.ts b/src/trips/distance.ts
+index a8ebc4c..f243120 100644
+--- a/src/trips/distance.ts
++++ b/src/trips/distance.ts
+@@ -3,5 +3,5 @@ import { metresBetween, type Point } from './geo.js';
+ export function tripDistance(points: Point[]): number {
+   let metres = 0;
+   for (let i = 1; i < points.length; i += 1) metres += metresBetween(points[i - 1], points[i]);
+-  return metres / 1000;
++  return Math.round(metres);
+ }
+diff --git a/src/trips/fare.ts b/src/trips/fare.ts
+index d57df5f..163c5a8 100644
+--- a/src/trips/fare.ts
++++ b/src/trips/fare.ts
+@@ -5,5 +5,5 @@ const BASE_CENTS = 300;
+ const CENTS_PER_KM = 145;
+ 
+ export function fareCents(points: Point[]): number {
+-  return BASE_CENTS + Math.round(tripDistance(points) * CENTS_PER_KM);
++  return BASE_CENTS + Math.round((tripDistance(points) / 1000) * CENTS_PER_KM);
+ }
+diff --git a/src/trips/summary.ts b/src/trips/summary.ts
+index 0c36b56..73c746d 100644
+--- a/src/trips/summary.ts
++++ b/src/trips/summary.ts
+@@ -2,5 +2,5 @@ import { tripDistance } from './distance.js';
+ import type { Point } from './geo.js';
+ 
+ export function tripSummary(name: string, points: Point[]): string {
+-  return `${name}: ${tripDistance(points).toFixed(1)} km`;
++  return `${name}: ${(tripDistance(points) / 1000).toFixed(1)} km`;
+ }

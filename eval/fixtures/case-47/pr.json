@@ -1,0 +1,4 @@
+{
+  "title": "Archive projects from the API",
+  "body": "Exposes the existing archive operation so the web app can offer it. Same shape as the rename endpoint."
+}

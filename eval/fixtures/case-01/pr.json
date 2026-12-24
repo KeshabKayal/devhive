@@ -1,0 +1,4 @@
+{
+  "title": "Search contacts by name or email",
+  "body": "Adds a `search` function used by the new contact picker. Matching is case-insensitive and anywhere in the name or email."
+}

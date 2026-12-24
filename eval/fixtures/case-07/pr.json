@@ -1,0 +1,4 @@
+{
+  "title": "Add an endpoint for a customer's order history",
+  "body": "Support needs to browse a customer's orders. Adds `GET /customers/:id/orders?page=`, admin only, with pages numbered from 1."
+}

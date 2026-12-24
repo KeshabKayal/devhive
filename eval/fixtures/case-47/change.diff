@@ -1,0 +1,18 @@
+diff --git a/src/projects/routes.ts b/src/projects/routes.ts
+index c5f223e..28c2c4b 100644
+--- a/src/projects/routes.ts
++++ b/src/projects/routes.ts
+@@ -17,5 +17,13 @@ export function projectsRouter(projects: ProjectService): Router {
+     }),
+   );
+ 
++  router.post(
++    '/projects/:id/archive',
++    asyncRoute(async (req, res) => {
++      await projects.archive(currentUser(req), req.params.id);
++      res.status(204).end();
++    }),
++  );
++
+   return router;
+ }

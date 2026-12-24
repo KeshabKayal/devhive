@@ -1,0 +1,4 @@
+{
+  "title": "Turn feature flags on and off",
+  "body": "Adds a write endpoint next to the flag list, for the new flags page in the back office."
+}

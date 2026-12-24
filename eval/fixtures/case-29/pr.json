@@ -1,0 +1,4 @@
+{
+  "title": "Print labels for warehouse shelves",
+  "body": "Each rack has a fixed number of shelves, numbered from 1. Generate their labels in one go instead of typing them."
+}

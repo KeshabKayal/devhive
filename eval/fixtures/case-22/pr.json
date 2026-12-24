@@ -1,0 +1,4 @@
+{
+  "title": "Claim a seat with a session-level advisory lock",
+  "body": "Two admins assigning seats at once could exceed the plan. Take a lock per account on a dedicated connection while counting and inserting."
+}

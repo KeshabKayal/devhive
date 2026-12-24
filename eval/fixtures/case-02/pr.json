@@ -1,0 +1,4 @@
+{
+  "title": "Remove members from an account",
+  "body": "Adds the endpoint behind the new \"Remove\" button on the members page."
+}

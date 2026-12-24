@@ -1,0 +1,4 @@
+{
+  "title": "Ask outdated mobile clients to upgrade",
+  "body": "Versions before 4.2.0 cannot read the new sync format. Answer them with 426 so the app shows its upgrade screen."
+}

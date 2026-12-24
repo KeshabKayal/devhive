@@ -1,0 +1,30 @@
+diff --git a/src/shipping/labels.ts b/src/shipping/labels.ts
+index 73e392c..ddefb3a 100644
+--- a/src/shipping/labels.ts
++++ b/src/shipping/labels.ts
+@@ -1,5 +1,9 @@
++import { setTimeout as delay } from 'node:timers/promises';
+ import type { Label, LabelRequest } from './types.js';
+ 
++const MAX_ATTEMPTS = 4;
++const BASE_DELAY_MS = 500;
++
+ export class CarrierError extends Error {
+   constructor(readonly status: number) {
+     super(`Carrier responded with ${status}`);
+@@ -15,3 +19,15 @@ export async function createLabel(endpoint: string, request: LabelRequest): Prom
+   if (!response.ok) throw new CarrierError(response.status);
+   return (await response.json()) as Label;
+ }
++
++export async function createLabelWithRetry(endpoint: string, request: LabelRequest): Promise<Label> {
++  for (let attempt = 1; ; attempt += 1) {
++    try {
++      return await createLabel(endpoint, request);
++    } catch (err) {
++      const overloaded = err instanceof CarrierError && err.status >= 500 && err.status === 429;
++      if (!overloaded || attempt === MAX_ATTEMPTS) throw err;
++      await delay(BASE_DELAY_MS * 2 ** (attempt - 1));
++    }
++  }
++}

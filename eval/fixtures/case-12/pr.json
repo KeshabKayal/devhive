@@ -1,0 +1,4 @@
+{
+  "title": "Include live storage usage in the monthly report",
+  "body": "The report used last night's snapshot. Read each account's current usage from the storage API instead."
+}

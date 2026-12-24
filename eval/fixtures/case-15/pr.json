@@ -1,0 +1,4 @@
+{
+  "title": "Filter the sales summary by region",
+  "body": "Managers want to see one region at a time. Accept `?region=` on the summary endpoint; without it the response covers all regions as before."
+}

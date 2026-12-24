@@ -1,0 +1,4 @@
+{
+  "baseUrl": "https://app.northwind.example",
+  "exports": { "maxRows": 250000 }
+}

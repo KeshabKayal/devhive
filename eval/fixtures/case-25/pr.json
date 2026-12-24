@@ -1,0 +1,4 @@
+{
+  "title": "Use past-tense names for order events",
+  "body": "Event names were inconsistent. Rename `order.payment` to `order.paid` to match `order.shipped`."
+}

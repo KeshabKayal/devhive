@@ -1,0 +1,14 @@
+diff --git a/src/exports/worker.ts b/src/exports/worker.ts
+index d217cf3..577f604 100644
+--- a/src/exports/worker.ts
++++ b/src/exports/worker.ts
+@@ -2,6 +2,8 @@ import { consume, type Queue } from '../queue/consume.js';
+ import { renderExport } from './render.js';
+ import type { ExportJob, ExportSource } from './types.js';
+ 
++const CONCURRENT_EXPORTS = 4;
++
+ export async function runExports(queue: Queue<ExportJob>, source: ExportSource): Promise<void> {
+-  await consume(queue, (job) => renderExport(source, job), { concurrency: 1 });
++  await consume(queue, (job) => renderExport(source, job), { concurrency: CONCURRENT_EXPORTS });
+ }

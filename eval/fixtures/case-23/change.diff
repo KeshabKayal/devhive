@@ -1,0 +1,25 @@
+diff --git a/src/posts/visibility.ts b/src/posts/visibility.ts
+index 1982b96..eff7b6b 100644
+--- a/src/posts/visibility.ts
++++ b/src/posts/visibility.ts
+@@ -1,16 +1,8 @@
+ import type { Post, Viewer } from './types.js';
+ 
+ export function canView(post: Post, viewer: Viewer | null): boolean {
+-  if (viewer !== null && viewer.id === post.authorId) {
+-    return true;
+-  } else {
+-    if (post.status === 'published') {
+-      if (post.audience === 'public') {
+-        return true;
+-      } else {
+-        return viewer !== null && viewer.follows.has(post.authorId);
+-      }
+-    }
+-    return false;
+-  }
++  if (viewer?.id === post.authorId) return true;
++  if (post.status !== 'published') return false;
++  if (post.audience !== 'followers') return true;
++  return viewer?.follows.has(post.authorId) ?? false;
+ }

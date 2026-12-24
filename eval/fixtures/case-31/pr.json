@@ -1,0 +1,4 @@
+{
+  "title": "Look up several products by SKU",
+  "body": "The cart page made one request per line item. Adds `GET /products?sku=a&sku=b`, up to 50 at a time."
+}

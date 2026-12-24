@@ -1,0 +1,19 @@
+diff --git a/src/tickets/routes.ts b/src/tickets/routes.ts
+index a2dd46a..81d4ccf 100644
+--- a/src/tickets/routes.ts
++++ b/src/tickets/routes.ts
+@@ -9,11 +9,13 @@ ticketsRouter.get(
+   '/tickets',
+   asyncRoute(async (req, res) => {
+     const { accountId } = currentUser(req);
++    const sort = typeof req.query.sort === 'string' ? req.query.sort : 'created_at';
++    const direction = req.query.dir === 'asc' ? 'ASC' : 'DESC';
+     const { rows } = await pool.query(
+       `SELECT id, subject, status, priority, created_at
+          FROM tickets
+         WHERE account_id = $1
+-        ORDER BY created_at DESC
++        ORDER BY ${sort} ${direction}
+         LIMIT 100`,
+       [accountId],
+     );

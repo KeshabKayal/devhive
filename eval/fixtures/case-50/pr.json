@@ -1,0 +1,4 @@
+{
+  "title": "Let users pick a username",
+  "body": "Usernames are unique, case-insensitive and optional. Tell the user when a name is already taken."
+}

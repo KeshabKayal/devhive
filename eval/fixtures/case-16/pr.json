@@ -1,0 +1,4 @@
+{
+  "title": "Record plan changes in the audit trail",
+  "body": "Compliance asked for a trace of who changed a plan. Write an audit entry in the same transaction as the update."
+}

@@ -1,0 +1,13 @@
+diff --git a/src/invoices/payments.ts b/src/invoices/payments.ts
+index 0277764..fa0f71c 100644
+--- a/src/invoices/payments.ts
++++ b/src/invoices/payments.ts
+@@ -2,7 +2,7 @@ import { withLock } from '../locks.js';
+ import type { InvoiceStore } from './store.js';
+ 
+ export async function applyPayment(store: InvoiceStore, tenantId: string, invoiceId: string, cents: number) {
+-  return withLock(`invoice:${invoiceId}`, async () => {
++  return withLock(`${tenantId}:invoice:${invoiceId}`, async () => {
+     const invoice = await store.load(tenantId, invoiceId);
+     if (cents > invoice.dueCents) throw new Error('Payment is larger than the amount due');
+     const updated = { ...invoice, dueCents: invoice.dueCents - cents };

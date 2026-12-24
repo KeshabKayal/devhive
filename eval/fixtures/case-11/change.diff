@@ -1,0 +1,22 @@
+diff --git a/src/messages/attachments.ts b/src/messages/attachments.ts
+index 915aad1..b01febc 100644
+--- a/src/messages/attachments.ts
++++ b/src/messages/attachments.ts
+@@ -1,11 +1,10 @@
+ import type { Attachment, Storage } from './storage.js';
+ 
+ export async function storeAttachments(storage: Storage, messageId: string, files: Attachment[]): Promise<string[]> {
+-  const keys: string[] = [];
+-  for (const [index, file] of files.entries()) {
+-    const key = `messages/${messageId}/${index}-${encodeURIComponent(file.name)}`;
+-    await storage.upload(key, file.content);
+-    keys.push(key);
+-  }
+-  return keys;
++  const uploads = files.map((file, index) => ({
++    key: `messages/${messageId}/${index}-${encodeURIComponent(file.name)}`,
++    content: file.content,
++  }));
++  await Promise.allSettled(uploads.map(({ key, content }) => storage.upload(key, content)));
++  return uploads.map(({ key }) => key);
+ }

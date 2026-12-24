@@ -1,0 +1,4 @@
+{
+  "title": "Group releases by minor version on the changelog page",
+  "body": "The changelog page lists every patch release separately. Group tags such as `v2.4.1` and `v2.4.2` under `2.4`."
+}

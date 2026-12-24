@@ -1,0 +1,16 @@
+diff --git a/src/warehouse/labels.ts b/src/warehouse/labels.ts
+new file mode 100644
+index 0000000..5a29736
+--- /dev/null
++++ b/src/warehouse/labels.ts
+@@ -0,0 +1,10 @@
++import { pad, range } from '../lib/numbers.js';
++import { rackName, type Rack } from './racks.js';
++
++export function shelfLabels(rack: Rack): string[] {
++  return range(1, rack.shelves).map((shelf) => `${rackName(rack)}-${pad(shelf, 2)}`);
++}
++
++export function labelSheet(racks: Rack[]): string {
++  return racks.flatMap(shelfLabels).join('\n');
++}

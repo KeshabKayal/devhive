@@ -1,0 +1,4 @@
+{
+  "title": "Delete old snapshots after a successful backup",
+  "body": "Snapshots pile up in the bucket. After each backup, keep the newest `keep` snapshots and delete the rest."
+}

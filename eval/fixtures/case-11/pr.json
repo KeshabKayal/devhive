@@ -1,0 +1,4 @@
+{
+  "title": "Upload message attachments in parallel",
+  "body": "Uploading one file at a time makes sending slow. Start all uploads together and wait for them."
+}

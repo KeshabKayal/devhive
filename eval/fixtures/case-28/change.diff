@@ -1,0 +1,19 @@
+diff --git a/src/venues/seatMap.ts b/src/venues/seatMap.ts
+index 61d840c..8ae80bd 100644
+--- a/src/venues/seatMap.ts
++++ b/src/venues/seatMap.ts
+@@ -1,7 +1,12 @@
++import { range } from '../lib/range.js';
+ import type { Seat, SeatRow } from './types.js';
+ 
+-export function seatsForRow(row: SeatRow, labels: string[]): Seat[] {
+-  return labels.map((label, index) => ({ label, row: row.name, number: index + 1 }));
++export function seatsForRow(row: SeatRow): Seat[] {
++  return range(1, row.seatCount + 1).map((number) => ({
++    label: `${row.name}${number}`,
++    row: row.name,
++    number,
++  }));
+ }
+ 
+ export function capacity(rows: SeatRow[]): number {

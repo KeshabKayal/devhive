@@ -13,9 +13,11 @@
     "build:shared": "npm run build -w shared",
     "build:backend": "npm run build -w shared && npm run build -w backend",
     "build:frontend": "npm run build -w shared && npm run build -w frontend",
-    "typecheck": "npm run build:shared && npm run typecheck --workspaces --if-present",
-    "lint": "npm run lint --workspaces --if-present",
-    "test": "npm run build:shared && npm run test --workspaces --if-present"
+    "typecheck": "npm run build:shared && npm run typecheck --workspaces --if-present && tsc -p eval/tsconfig.json",
+    "lint": "npm run lint --workspaces --if-present && npm run lint:eval",
+    "lint:eval": "eslint eval",
+    "test": "npm run build:shared && npm run test --workspaces --if-present && npm run test:eval",
+    "test:eval": "vitest run --config eval/vitest.config.ts"
   },
   "engines": {
     "node": ">=22.12"

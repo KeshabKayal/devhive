@@ -1,0 +1,4 @@
+{
+  "title": "Sort the asset table on the server",
+  "body": "Sorting only affected the visible page. Accept `?sort=` and `?dir=` and order in the query."
+}

@@ -1,0 +1,18 @@
+diff --git a/src/accounts/service.ts b/src/accounts/service.ts
+index b04769b..f4e4a3f 100644
+--- a/src/accounts/service.ts
++++ b/src/accounts/service.ts
+@@ -23,4 +23,13 @@ export class AccountService {
+     if (!(await this.hasher.verify(password, account.passwordHash))) return null;
+     return this.sessions.create(account.id);
+   }
++
++  async changePassword(accountId: string, current: string, next: string): Promise<string | null> {
++    const account = await this.accounts.get(accountId);
++    if (!(await this.hasher.verify(current, account.passwordHash))) return null;
++
++    await this.accounts.setPasswordHash(account.id, await this.hasher.hash(next));
++    this.sessions.clear(account.id);
++    return this.sessions.create(account.id);
++  }
+ }

@@ -1,0 +1,27 @@
+diff --git a/src/devices/overview.ts b/src/devices/overview.ts
+index f0e6ce0..7d6a67e 100644
+--- a/src/devices/overview.ts
++++ b/src/devices/overview.ts
+@@ -3,9 +3,21 @@ import type { DeviceStore } from './types.js';
+ export interface DeviceOverview {
+   id: string;
+   name: string;
++  celsius: number;
++  takenAt: string;
+ }
+ 
+ export async function siteOverview(store: DeviceStore, siteId: string): Promise<DeviceOverview[]> {
+   const devices = await store.devices(siteId);
+-  return devices.map((device) => ({ id: device.id, name: device.name }));
++  return Promise.all(
++    devices.map(async (device) => {
++      const [latest] = await store.readings(device.id, { newestFirst: true, limit: 1 });
++      return {
++        id: device.id,
++        name: device.name,
++        celsius: latest.celsius,
++        takenAt: latest.takenAt.toISOString(),
++      };
++    }),
++  );
+ }

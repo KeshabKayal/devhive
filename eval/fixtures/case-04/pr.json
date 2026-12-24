@@ -1,0 +1,4 @@
+{
+  "title": "Show the latest reading on the device overview",
+  "body": "Adds the most recent temperature and its timestamp to each device in the overview response."
+}

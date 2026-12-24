@@ -1,0 +1,4 @@
+{
+  "title": "Build seat labels from the row definition",
+  "body": "Seat labels were typed in by hand for each venue. Generate them from the row name and seat count instead."
+}

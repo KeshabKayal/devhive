@@ -1,0 +1,4 @@
+{
+  "title": "Make the webhook timeout configurable",
+  "body": "Some partners need longer than five seconds to answer. Read the timeout from settings instead of a constant."
+}

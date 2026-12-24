@@ -1,0 +1,4 @@
+{
+  "title": "Report missing preferences as an error",
+  "body": "`load` returned null when a user had no row, which hid typos in user ids. Raise a specific error instead."
+}

@@ -1,0 +1,4 @@
+{
+  "title": "Refund payments from the admin panel",
+  "body": "Staff currently refund in the gateway dashboard and then edit our database. Do both from one action."
+}

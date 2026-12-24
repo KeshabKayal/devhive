@@ -1,0 +1,26 @@
+diff --git a/src/preferences/store.ts b/src/preferences/store.ts
+index 9388158..dd02ca9 100644
+--- a/src/preferences/store.ts
++++ b/src/preferences/store.ts
+@@ -9,12 +9,19 @@ export interface Table<T> {
+   insert(row: T): Promise<void>;
+ }
+ 
++export class PreferencesNotFoundError extends Error {
++  constructor(readonly userId: string) {
++    super(`No preferences for user ${userId}`);
++  }
++}
++
+ export class PreferencesStore {
+   constructor(private readonly table: Table<Preferences>) {}
+ 
+-  async load(userId: string): Promise<Preferences | null> {
++  async load(userId: string): Promise<Preferences> {
+     const row = await this.table.find(userId);
+-    return row ?? null;
++    if (!row) throw new PreferencesNotFoundError(userId);
++    return row;
+   }
+ 
+   async create(preferences: Preferences): Promise<Preferences> {

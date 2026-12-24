@@ -1,0 +1,31 @@
+diff --git a/src/assets/routes.ts b/src/assets/routes.ts
+index ce84a71..a7489b3 100644
+--- a/src/assets/routes.ts
++++ b/src/assets/routes.ts
+@@ -3,13 +3,25 @@ import { pool } from '../db/pool.js';
+ import { asyncRoute } from '../http/asyncRoute.js';
+ import { currentUser } from '../http/auth.js';
+ 
++const SORT_COLUMNS = new Map([
++  ['name', 'name'],
++  ['size', 'bytes'],
++  ['created', 'created_at'],
++]);
++
+ export const assetsRouter = Router();
+ 
+ assetsRouter.get(
+   '/assets',
+   asyncRoute(async (req, res) => {
++    const column = SORT_COLUMNS.get(String(req.query.sort)) ?? 'created_at';
++    const direction = req.query.dir === 'asc' ? 'ASC' : 'DESC';
+     const { rows } = await pool.query(
+-      'SELECT id, name, bytes, created_at FROM assets WHERE account_id = $1 ORDER BY created_at DESC, id LIMIT 100',
++      `SELECT id, name, bytes, created_at
++         FROM assets
++        WHERE account_id = $1
++        ORDER BY ${column} ${direction}, id
++        LIMIT 100`,
+       [currentUser(req).accountId],
+     );
+     res.json({ assets: rows });

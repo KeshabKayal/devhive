@@ -1,0 +1,11 @@
+diff --git a/src/catalog/prices.ts b/src/catalog/prices.ts
+index 9de44b6..27e4da0 100644
+--- a/src/catalog/prices.ts
++++ b/src/catalog/prices.ts
+@@ -2,5 +2,5 @@ import type { Catalog } from './data.js';
+ 
+ export async function priceOf(catalog: Catalog, sku: string, quantity: number): Promise<number> {
+   const item = await catalog.item(sku);
+-  return (item.priceCents / 100) * quantity;
++  return item.priceCents * quantity;
+ }

@@ -1,0 +1,27 @@
+diff --git a/src/subscriptions/routes.ts b/src/subscriptions/routes.ts
+index c8da385..f5e4dc8 100644
+--- a/src/subscriptions/routes.ts
++++ b/src/subscriptions/routes.ts
+@@ -1,7 +1,7 @@
+ import { Router } from 'express';
+ import { asyncRoute } from '../http/asyncRoute.js';
+ import { currentUser, requireRole } from '../http/auth.js';
+-import { getSubscription } from './repository.js';
++import { endSubscription, getSubscription } from './repository.js';
+ 
+ export const subscriptionsRouter = Router();
+ 
+@@ -12,3 +12,13 @@ subscriptionsRouter.get(
+     res.json(await getSubscription(currentUser(req).accountId));
+   }),
+ );
++
++subscriptionsRouter.post(
++  '/subscription/cancel',
++  requireRole('admin'),
++  asyncRoute(async (req, res) => {
++    const subscription = await getSubscription(currentUser(req).accountId);
++    await endSubscription(subscription.id, subscription.periodEnd);
++    res.json({ endsAt: subscription.periodEnd.toISOString() });
++  }),
++);

@@ -1,0 +1,4 @@
+{
+  "title": "Cache public profiles for ten minutes",
+  "body": "Public profiles are read far more often than they change. Keep them in memory; showing an edit a few minutes late is fine."
+}

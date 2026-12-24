@@ -1,0 +1,5 @@
+{
+  "baseUrl": "http://localhost:4000",
+  "webhooks": { "timeoutMs": 5000 },
+  "exports": { "maxRows": 1000 }
+}

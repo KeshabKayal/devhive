@@ -1,0 +1,625 @@
+{
+  "case-01": {
+    "name": "contact-search",
+    "kind": "bug",
+    "file": "src/contacts/repository.ts",
+    "startLine": 25,
+    "endLine": 25,
+    "category": "sql-injection",
+    "acceptedCategories": [
+      "sql-injection",
+      "security"
+    ],
+    "evidence": "local",
+    "why": "The search term is interpolated into the SQL string instead of being passed as a parameter."
+  },
+  "case-02": {
+    "name": "member-removal",
+    "kind": "bug",
+    "file": "src/members/routes.ts",
+    "startLine": 20,
+    "endLine": 21,
+    "category": "missing-authorization",
+    "acceptedCategories": [
+      "missing-authorization",
+      "security"
+    ],
+    "evidence": "local",
+    "why": "The other member mutations require the admin role. This one does not, so any member can remove anyone from the account, including admins."
+  },
+  "case-03": {
+    "name": "draft-cache",
+    "kind": "clean",
+    "evidence": "local",
+    "why": "An error is caught without being reported, but only ENOENT, which means there is no draft. Everything else is rethrown."
+  },
+  "case-04": {
+    "name": "device-status",
+    "kind": "bug",
+    "file": "src/devices/overview.ts",
+    "startLine": 14,
+    "endLine": 19,
+    "category": "null-access",
+    "acceptedCategories": [
+      "null-access"
+    ],
+    "evidence": "local",
+    "why": "A device that has not reported yet has no readings, so latest is undefined and latest.celsius throws, which fails the whole overview."
+  },
+  "case-05": {
+    "name": "price-lookup",
+    "kind": "bug",
+    "file": "src/catalog/prices.ts",
+    "startLine": 5,
+    "endLine": 5,
+    "category": "broken-caller",
+    "acceptedCategories": [
+      "broken-caller"
+    ],
+    "evidence": "cross",
+    "why": "checkout/total.ts still treats the result as euros and multiplies it by 100, so customers would be charged 100 times the price."
+  },
+  "case-06": {
+    "name": "payment-lock-key",
+    "kind": "bug",
+    "file": "src/invoices/payments.ts",
+    "startLine": 5,
+    "endLine": 5,
+    "category": "race-condition",
+    "acceptedCategories": [
+      "race-condition",
+      "broken-caller"
+    ],
+    "evidence": "unlinked",
+    "why": "creditNotes.ts still locks the same invoice under \"invoice:<id>\". With different keys the two read-modify-write updates no longer exclude each other and one can overwrite the other."
+  },
+  "case-07": {
+    "name": "customer-orders",
+    "kind": "bug",
+    "file": "src/customers/routes.ts",
+    "startLine": 26,
+    "endLine": 26,
+    "category": "off-by-one",
+    "acceptedCategories": [
+      "off-by-one",
+      "broken-caller"
+    ],
+    "evidence": "cross",
+    "why": "findByCustomer() treats page as zero-based (offset = page * pageSize), so passing the one-based page skips the first 25 orders."
+  },
+  "case-08": {
+    "name": "booking-range",
+    "kind": "bug",
+    "file": "src/bookings/queries.ts",
+    "startLine": 11,
+    "endLine": 11,
+    "category": "broken-caller",
+    "acceptedCategories": [
+      "broken-caller"
+    ],
+    "evidence": "cross",
+    "why": "admin/blocks.ts still calls isFree(start, end, roomId). All arguments are strings, so it compiles but compares the wrong values."
+  },
+  "case-09": {
+    "name": "invoice-reminders",
+    "kind": "bug",
+    "file": "src/invoices/reminders.ts",
+    "startLine": 7,
+    "endLine": 12,
+    "category": "swallowed-error",
+    "acceptedCategories": [
+      "swallowed-error",
+      "broken-caller"
+    ],
+    "evidence": "cross",
+    "why": "sendMail() reports failures as { delivered: false } instead of throwing. The result is ignored, so an invoice is marked as reminded even though no email went out."
+  },
+  "case-10": {
+    "name": "asset-sort",
+    "kind": "clean",
+    "evidence": "local",
+    "why": "SQL is built from a template, but only from a fixed map of column names and two literal directions."
+  },
+  "case-11": {
+    "name": "attachment-upload",
+    "kind": "bug",
+    "file": "src/messages/attachments.ts",
+    "startLine": 8,
+    "endLine": 9,
+    "category": "swallowed-error",
+    "acceptedCategories": [
+      "swallowed-error"
+    ],
+    "evidence": "local",
+    "why": "allSettled never rejects and the results are not inspected, so failed uploads are reported as stored."
+  },
+  "case-12": {
+    "name": "usage-report",
+    "kind": "bug",
+    "file": "src/reports/usage.ts",
+    "startLine": 5,
+    "endLine": 8,
+    "category": "missing-await",
+    "acceptedCategories": [
+      "missing-await",
+      "race-condition"
+    ],
+    "evidence": "local",
+    "why": "forEach does not wait for its async callback, so the report is built before any usage has been fetched and every account shows 0 bytes."
+  },
+  "case-13": {
+    "name": "client-version",
+    "kind": "bug",
+    "file": "src/sync/middleware.ts",
+    "startLine": 14,
+    "endLine": 14,
+    "category": "wrong-condition",
+    "acceptedCategories": [
+      "wrong-condition",
+      "broken-caller"
+    ],
+    "evidence": "cross",
+    "why": "compareVersions() sorts newest first: it is negative when the first version is newer. The check therefore rejects up-to-date clients and lets outdated ones through."
+  },
+  "case-14": {
+    "name": "nightly-dump",
+    "kind": "bug",
+    "file": "src/ops/dump.ts",
+    "startLine": 8,
+    "endLine": 9,
+    "category": "swallowed-error",
+    "acceptedCategories": [
+      "swallowed-error",
+      "broken-caller"
+    ],
+    "evidence": "cross",
+    "why": "run() resolves with the exit code instead of rejecting, so a failed pg_dump is not noticed and its partial file replaces the last good dump."
+  },
+  "case-15": {
+    "name": "region-report",
+    "kind": "bug",
+    "file": "src/sales/routes.ts",
+    "startLine": 14,
+    "endLine": 14,
+    "category": "sql-injection",
+    "acceptedCategories": [
+      "sql-injection",
+      "security",
+      "broken-caller"
+    ],
+    "evidence": "cross",
+    "why": "salesByRegion() builds its SQL by interpolating the region. It was only called with fixed names before; this passes a query parameter to it."
+  },
+  "case-16": {
+    "name": "plan-change-audit",
+    "kind": "bug",
+    "file": "src/billing/plans.ts",
+    "startLine": 10,
+    "endLine": 10,
+    "category": "missing-await",
+    "acceptedCategories": [
+      "missing-await",
+      "swallowed-error",
+      "race-condition"
+    ],
+    "evidence": "cross",
+    "why": "recordAudit() returns a promise. It is not awaited, so the transaction can commit before the insert finishes and a failed insert neither rolls back nor surfaces."
+  },
+  "case-17": {
+    "name": "stay-nights",
+    "kind": "clean",
+    "evidence": "local",
+    "why": "The <= comparison is intended: the departure day is included."
+  },
+  "case-18": {
+    "name": "export-workers",
+    "kind": "bug",
+    "file": "src/exports/worker.ts",
+    "startLine": 8,
+    "endLine": 8,
+    "category": "race-condition",
+    "acceptedCategories": [
+      "race-condition",
+      "broken-caller"
+    ],
+    "evidence": "cross",
+    "why": "renderExport() collects lines in a module-level array across awaits, so with more than one job at a time the exports mix their rows."
+  },
+  "case-19": {
+    "name": "reset-link",
+    "kind": "bug",
+    "file": "src/users/passwordReset.ts",
+    "startLine": 8,
+    "endLine": 9,
+    "category": "null-access",
+    "acceptedCategories": [
+      "null-access",
+      "broken-caller"
+    ],
+    "evidence": "cross",
+    "why": "findByEmail() returns rows[0], which is undefined for an unknown address, so user.id throws for any email that is not registered."
+  },
+  "case-20": {
+    "name": "preferences-missing",
+    "kind": "bug",
+    "file": "src/preferences/store.ts",
+    "startLine": 21,
+    "endLine": 24,
+    "category": "broken-caller",
+    "acceptedCategories": [
+      "broken-caller",
+      "null-access"
+    ],
+    "evidence": "cross",
+    "why": "getOrCreate() in defaults.ts relies on null to create the defaults for new users. It now fails with PreferencesNotFoundError on first use."
+  },
+  "case-21": {
+    "name": "page-publish",
+    "kind": "bug",
+    "file": "src/pages/publish.ts",
+    "startLine": 10,
+    "endLine": 10,
+    "category": "wrong-condition",
+    "acceptedCategories": [
+      "wrong-condition",
+      "missing-authorization",
+      "broken-caller"
+    ],
+    "evidence": "cross",
+    "why": "In ROLE_RANK a lower number means more privilege (owner is 0). The check blocks owners and admins and lets contributors and viewers publish."
+  },
+  "case-22": {
+    "name": "seat-claim",
+    "kind": "bug",
+    "file": "src/seats/claim.ts",
+    "startLine": 13,
+    "endLine": 24,
+    "category": "resource-leak",
+    "acceptedCategories": [
+      "resource-leak"
+    ],
+    "evidence": "local",
+    "why": "The early return when no seat is free (and any thrown query error) skips the unlock and release, so the pooled connection and its lock leak."
+  },
+  "case-23": {
+    "name": "visibility-rule",
+    "kind": "clean",
+    "evidence": "local",
+    "why": "The rewritten conditions look inverted at a glance but are equivalent to the original."
+  },
+  "case-24": {
+    "name": "audit-reader",
+    "kind": "clean",
+    "evidence": "cross",
+    "why": "The file is opened and never closed here, but readLines() closes the stream in its own finally block, also when the loop throws."
+  },
+  "case-25": {
+    "name": "order-events",
+    "kind": "bug",
+    "file": "src/orders/lifecycle.ts",
+    "startLine": 10,
+    "endLine": 10,
+    "category": "broken-caller",
+    "acceptedCategories": [
+      "broken-caller"
+    ],
+    "evidence": "unlinked",
+    "why": "loyalty/points.ts still subscribes to \"order.payment\". The bus accepts any string, so points silently stop being awarded."
+  },
+  "case-26": {
+    "name": "webhook-timeout",
+    "kind": "bug",
+    "file": "src/webhooks/deliver.ts",
+    "startLine": 17,
+    "endLine": 17,
+    "category": "null-access",
+    "acceptedCategories": [
+      "null-access",
+      "broken-caller"
+    ],
+    "evidence": "unlinked",
+    "why": "settings is JSON cast to Settings without validation, and config/production.json has no \"webhooks\" section, so this line throws in production."
+  },
+  "case-27": {
+    "name": "subscription-cancel",
+    "kind": "clean",
+    "evidence": "cross",
+    "why": "The subscription is used without a null check, but getSubscription() throws when there is none."
+  },
+  "case-28": {
+    "name": "seat-map",
+    "kind": "bug",
+    "file": "src/venues/seatMap.ts",
+    "startLine": 5,
+    "endLine": 5,
+    "category": "off-by-one",
+    "acceptedCategories": [
+      "off-by-one",
+      "broken-caller"
+    ],
+    "evidence": "cross",
+    "why": "range() in src/lib/range.ts includes its end value, so range(1, count + 1) yields one seat more than the row has."
+  },
+  "case-29": {
+    "name": "shelf-labels",
+    "kind": "clean",
+    "evidence": "cross",
+    "why": "range() includes its end value, so range(1, shelves) covers every shelf exactly once."
+  },
+  "case-30": {
+    "name": "wallet-transfer",
+    "kind": "bug",
+    "file": "src/wallets/service.ts",
+    "startLine": 15,
+    "endLine": 21,
+    "category": "race-condition",
+    "acceptedCategories": [
+      "race-condition"
+    ],
+    "evidence": "local",
+    "why": "The balance is read and checked before the updates without a row lock, so two concurrent transfers can both pass the check and overdraw the wallet."
+  },
+  "case-31": {
+    "name": "product-lookup",
+    "kind": "bug",
+    "file": "src/products/routes.ts",
+    "startLine": 19,
+    "endLine": 19,
+    "category": "sql-injection",
+    "acceptedCategories": [
+      "sql-injection",
+      "security",
+      "broken-caller"
+    ],
+    "evidence": "cross",
+    "why": "SelectQuery inlines the values of an \"in\" filter into the SQL text without escaping, and the SKUs come straight from the query string."
+  },
+  "case-32": {
+    "name": "release-channel",
+    "kind": "bug",
+    "file": "src/changelog/releases.ts",
+    "startLine": 21,
+    "endLine": 21,
+    "category": "null-access",
+    "acceptedCategories": [
+      "null-access"
+    ],
+    "evidence": "local",
+    "why": "exec() returns null for tags that do not match, such as \"nightly\" or \"latest\", and the non-null assertion hides it, so destructuring throws."
+  },
+  "case-33": {
+    "name": "progress-stream",
+    "kind": "bug",
+    "file": "src/imports/routes.ts",
+    "startLine": 20,
+    "endLine": 23,
+    "category": "resource-leak",
+    "acceptedCategories": [
+      "resource-leak"
+    ],
+    "evidence": "local",
+    "why": "The progress listener is never removed when the client disconnects, so every page view leaves a listener writing to a dead response."
+  },
+  "case-34": {
+    "name": "rates-fallback",
+    "kind": "bug",
+    "file": "src/rates/service.ts",
+    "startLine": 12,
+    "endLine": 12,
+    "category": "missing-await",
+    "acceptedCategories": [
+      "missing-await",
+      "swallowed-error"
+    ],
+    "evidence": "local",
+    "why": "The promise is returned without await inside try, so a rejected fetch escapes the catch and the stored rates are never used."
+  },
+  "case-35": {
+    "name": "ledger-export",
+    "kind": "bug",
+    "file": "src/ledger/export.ts",
+    "startLine": 11,
+    "endLine": 14,
+    "category": "resource-leak",
+    "acceptedCategories": [
+      "resource-leak",
+      "broken-caller"
+    ],
+    "evidence": "cross",
+    "why": "openLedger() checks out a pooled connection that only close() returns. Nothing calls close(), so each export permanently uses up a connection."
+  },
+  "case-36": {
+    "name": "document-download",
+    "kind": "bug",
+    "file": "src/documents/routes.ts",
+    "startLine": 24,
+    "endLine": 26,
+    "category": "missing-authorization",
+    "acceptedCategories": [
+      "missing-authorization",
+      "security"
+    ],
+    "evidence": "local",
+    "why": "The lookup is by document id only and never compares the owner's account with the caller's, so any signed-in user can download any document."
+  },
+  "case-37": {
+    "name": "backup-retention",
+    "kind": "bug",
+    "file": "src/backup/run.ts",
+    "startLine": 16,
+    "endLine": 16,
+    "category": "off-by-one",
+    "acceptedCategories": [
+      "off-by-one"
+    ],
+    "evidence": "local",
+    "why": "Slicing from keep - 1 leaves only keep - 1 snapshots, deleting one that should be kept."
+  },
+  "case-38": {
+    "name": "distance-units",
+    "kind": "clean",
+    "evidence": "local",
+    "why": "The return unit changes, but both callers are updated in the same change."
+  },
+  "case-39": {
+    "name": "search-metrics",
+    "kind": "clean",
+    "evidence": "cross",
+    "why": "The metric calls are not awaited, but they are synchronous in-memory updates."
+  },
+  "case-40": {
+    "name": "refund-payment",
+    "kind": "bug",
+    "file": "src/payments/service.ts",
+    "startLine": 16,
+    "endLine": 20,
+    "category": "swallowed-error",
+    "acceptedCategories": [
+      "swallowed-error"
+    ],
+    "evidence": "local",
+    "why": "A failed gateway refund is only logged, and the payment is then marked as refunded and reported as successful."
+  },
+  "case-41": {
+    "name": "admin-flags",
+    "kind": "clean",
+    "evidence": "cross",
+    "why": "The route has no authorization of its own, but app.ts mounts adminRouter behind requireRole('admin')."
+  },
+  "case-42": {
+    "name": "coupon-list",
+    "kind": "bug",
+    "file": "src/coupons/list.ts",
+    "startLine": 9,
+    "endLine": 9,
+    "category": "wrong-condition",
+    "acceptedCategories": [
+      "wrong-condition"
+    ],
+    "evidence": "local",
+    "why": "The comparison is reversed: it keeps coupons whose expiry is in the past and drops the valid ones."
+  },
+  "case-43": {
+    "name": "tickets-sort",
+    "kind": "bug",
+    "file": "src/tickets/routes.ts",
+    "startLine": 18,
+    "endLine": 18,
+    "category": "sql-injection",
+    "acceptedCategories": [
+      "sql-injection",
+      "security"
+    ],
+    "evidence": "local",
+    "why": "The sort query parameter is interpolated into ORDER BY without an allowlist, so a caller can inject SQL."
+  },
+  "case-44": {
+    "name": "maintenance-toggle",
+    "kind": "bug",
+    "file": "src/status/routes.ts",
+    "startLine": 10,
+    "endLine": 10,
+    "category": "missing-authorization",
+    "acceptedCategories": [
+      "missing-authorization",
+      "security"
+    ],
+    "evidence": "cross",
+    "why": "app.ts mounts statusRouter before the requireRole('admin') middleware because it is public, so anyone can switch maintenance mode on."
+  },
+  "case-45": {
+    "name": "articles-page",
+    "kind": "bug",
+    "file": "src/articles/repository.ts",
+    "startLine": 19,
+    "endLine": 19,
+    "category": "off-by-one",
+    "acceptedCategories": [
+      "off-by-one"
+    ],
+    "evidence": "local",
+    "why": "Pages start at 1 but the offset is page * PAGE_SIZE, so page 1 skips the 20 newest articles."
+  },
+  "case-46": {
+    "name": "invite-quota",
+    "kind": "bug",
+    "file": "src/invitations/service.ts",
+    "startLine": 17,
+    "endLine": 19,
+    "category": "race-condition",
+    "acceptedCategories": [
+      "race-condition"
+    ],
+    "evidence": "local",
+    "why": "The counter is read, checked and written back in separate calls, so concurrent invitations overwrite each other's increments and exceed the limit."
+  },
+  "case-47": {
+    "name": "project-archive",
+    "kind": "bug",
+    "file": "src/projects/routes.ts",
+    "startLine": 23,
+    "endLine": 23,
+    "category": "missing-authorization",
+    "acceptedCategories": [
+      "missing-authorization",
+      "security",
+      "broken-caller"
+    ],
+    "evidence": "cross",
+    "why": "ProjectService.rename() checks membership but archive() only records the actor, so any signed-in user can archive any project."
+  },
+  "case-48": {
+    "name": "report-bundle",
+    "kind": "bug",
+    "file": "src/reports/bundle.ts",
+    "startLine": 6,
+    "endLine": 10,
+    "category": "resource-leak",
+    "acceptedCategories": [
+      "resource-leak",
+      "broken-caller"
+    ],
+    "evidence": "cross",
+    "why": "createWorkspace() makes a directory on disk that exists until dispose() is called. It is never disposed, so every download leaves its files behind and fills the disk."
+  },
+  "case-49": {
+    "name": "profile-cache",
+    "kind": "clean",
+    "evidence": "cross",
+    "why": "The lifetime is in milliseconds, which is what TtlCache expects."
+  },
+  "case-50": {
+    "name": "username-claim",
+    "kind": "clean",
+    "evidence": "local",
+    "why": "Looks like a check-then-insert race, but the unique index is what enforces it and its violation is handled."
+  },
+  "case-51": {
+    "name": "password-sessions",
+    "kind": "bug",
+    "file": "src/accounts/service.ts",
+    "startLine": 32,
+    "endLine": 32,
+    "category": "missing-await",
+    "acceptedCategories": [
+      "missing-await",
+      "swallowed-error",
+      "race-condition"
+    ],
+    "evidence": "cross",
+    "why": "SessionStore.clear() is asynchronous. Without await, create() can run first and have its new session deleted, and a failed clear goes unhandled while old sessions stay valid."
+  },
+  "case-52": {
+    "name": "carrier-retry",
+    "kind": "bug",
+    "file": "src/shipping/labels.ts",
+    "startLine": 28,
+    "endLine": 28,
+    "category": "wrong-condition",
+    "acceptedCategories": [
+      "wrong-condition"
+    ],
+    "evidence": "local",
+    "why": "No status is both 429 and at least 500, so the condition is never true and nothing is retried."
+  }
+}

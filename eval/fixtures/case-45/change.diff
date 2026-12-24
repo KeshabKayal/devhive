@@ -1,0 +1,41 @@
+diff --git a/src/articles/repository.ts b/src/articles/repository.ts
+index a71001e..9ba3e6d 100644
+--- a/src/articles/repository.ts
++++ b/src/articles/repository.ts
+@@ -7,12 +7,16 @@ export interface Article {
+   publishedAt: Date;
+ }
+ 
+-export async function listPublished(): Promise<Article[]> {
++const PAGE_SIZE = 20;
++
++export async function listPublished(page: number): Promise<Article[]> {
+   const { rows } = await pool.query<Article>(
+     `SELECT id, title, slug, published_at AS "publishedAt"
+        FROM articles
+       WHERE published_at IS NOT NULL
+-      ORDER BY published_at DESC, id DESC`,
++      ORDER BY published_at DESC, id DESC
++      LIMIT $1 OFFSET $2`,
++    [PAGE_SIZE, page * PAGE_SIZE],
+   );
+   return rows;
+ }
+diff --git a/src/articles/routes.ts b/src/articles/routes.ts
+index 525b960..060ef15 100644
+--- a/src/articles/routes.ts
++++ b/src/articles/routes.ts
+@@ -6,8 +6,10 @@ export const articlesRouter = Router();
+ 
+ articlesRouter.get(
+   '/articles',
+-  asyncRoute(async (_req, res) => {
+-    const articles = await listPublished();
+-    res.json({ articles });
++  asyncRoute(async (req, res) => {
++    const requested = Number.parseInt(String(req.query.page ?? '1'), 10);
++    const page = Number.isSafeInteger(requested) && requested >= 1 ? Math.min(requested, 10_000) : 1;
++    const articles = await listPublished(page);
++    res.json({ page, articles });
+   }),
+ );

@@ -1,0 +1,4 @@
+{
+  "title": "Toggle maintenance mode over HTTP",
+  "body": "Operators edit an environment variable and restart to enter maintenance mode. Add an endpoint next to the one that reports it."
+}

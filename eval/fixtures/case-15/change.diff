@@ -1,0 +1,16 @@
+diff --git a/src/sales/routes.ts b/src/sales/routes.ts
+index 652528d..080f132 100644
+--- a/src/sales/routes.ts
++++ b/src/sales/routes.ts
+@@ -9,8 +9,9 @@ export const salesRouter = Router();
+ salesRouter.get(
+   '/sales/summary',
+   requireRole('admin'),
+-  asyncRoute(async (_req, res) => {
+-    const totals = await Promise.all(REGIONS.map((region) => salesByRegion(region)));
++  asyncRoute(async (req, res) => {
++    const requested = typeof req.query.region === 'string' ? [req.query.region] : REGIONS;
++    const totals = await Promise.all(requested.map((region) => salesByRegion(region)));
+     res.json({ totals });
+   }),
+ );

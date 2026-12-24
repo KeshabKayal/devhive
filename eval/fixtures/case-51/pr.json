@@ -1,0 +1,4 @@
+{
+  "title": "Sign out other devices when a password changes",
+  "body": "Changing a password should end every existing session for that user, then start a new one for the current device."
+}

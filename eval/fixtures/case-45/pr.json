@@ -1,0 +1,4 @@
+{
+  "title": "Paginate the public article list",
+  "body": "The home page now loads every published article in one response. Return 20 per page and accept `?page=`, starting at 1."
+}

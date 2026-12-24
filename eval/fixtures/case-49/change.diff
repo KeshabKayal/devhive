@@ -1,0 +1,30 @@
+diff --git a/src/profiles/service.ts b/src/profiles/service.ts
+index 037a797..ff4d7b6 100644
+--- a/src/profiles/service.ts
++++ b/src/profiles/service.ts
+@@ -1,3 +1,7 @@
++import { TtlCache } from '../cache/ttlCache.js';
++
++const PROFILE_TTL = 10 * 60 * 1000;
++
+ export interface Profile {
+   id: string;
+   displayName: string;
+@@ -10,9 +14,16 @@ export interface ProfileStore {
+ }
+ 
+ export class ProfileService {
++  private readonly cache = new TtlCache<Profile>(5_000);
++
+   constructor(private readonly store: ProfileStore) {}
+ 
+   async publicProfile(id: string): Promise<Profile> {
+-    return this.store.load(id);
++    const cached = this.cache.get(id);
++    if (cached) return cached;
++
++    const profile = await this.store.load(id);
++    this.cache.set(id, profile, PROFILE_TTL);
++    return profile;
+   }
+ }

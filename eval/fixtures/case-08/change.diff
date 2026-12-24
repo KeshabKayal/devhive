@@ -1,0 +1,24 @@
+diff --git a/src/bookings/form.ts b/src/bookings/form.ts
+index 80a7689..a814c08 100644
+--- a/src/bookings/form.ts
++++ b/src/bookings/form.ts
+@@ -2,6 +2,6 @@ import { isFree, type Booking } from './queries.js';
+ 
+ export function validateBooking(all: Booking[], request: Booking): string | null {
+   if (request.start >= request.end) return 'The end must be after the start';
+-  if (!isFree(all, request.start, request.end, request.roomId)) return 'The room is already booked';
++  if (!isFree(all, request.roomId, request.start, request.end)) return 'The room is already booked';
+   return null;
+ }
+diff --git a/src/bookings/queries.ts b/src/bookings/queries.ts
+index d7bb54e..d8aa325 100644
+--- a/src/bookings/queries.ts
++++ b/src/bookings/queries.ts
+@@ -8,6 +8,6 @@ export function bookingsFor(all: Booking[], roomId: string): Booking[] {
+   return all.filter((booking) => booking.roomId === roomId);
+ }
+ 
+-export function isFree(all: Booking[], start: string, end: string, roomId: string): boolean {
++export function isFree(all: Booking[], roomId: string, start: string, end: string): boolean {
+   return bookingsFor(all, roomId).every((booking) => booking.end <= start || booking.start >= end);
+ }

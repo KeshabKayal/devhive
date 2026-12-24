@@ -1,0 +1,13 @@
+diff --git a/src/orders/lifecycle.ts b/src/orders/lifecycle.ts
+index 6f8c0dd..082cb0f 100644
+--- a/src/orders/lifecycle.ts
++++ b/src/orders/lifecycle.ts
+@@ -7,7 +7,7 @@ export interface Order {
+ }
+ 
+ export function orderPaid(order: Order): void {
+-  publish('order.payment', { orderId: order.id, customerId: order.customerId, cents: order.cents });
++  publish('order.paid', { orderId: order.id, customerId: order.customerId, cents: order.cents });
+ }
+ 
+ export function orderShipped(order: Order): void {

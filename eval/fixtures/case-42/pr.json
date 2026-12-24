@@ -1,0 +1,4 @@
+{
+  "title": "Show only usable coupons at checkout",
+  "body": "The coupon picker listed coupons that can no longer be redeemed. Return the ones that are still active."
+}

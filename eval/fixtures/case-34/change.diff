@@ -1,0 +1,27 @@
+diff --git a/src/rates/service.ts b/src/rates/service.ts
+index d563d44..3f63291 100644
+--- a/src/rates/service.ts
++++ b/src/rates/service.ts
+@@ -1,10 +1,19 @@
+-import type { Rates, RatesProvider } from './types.js';
++import { logger } from '../logger.js';
++import type { Rates, RatesProvider, RatesStore } from './types.js';
+ 
+ export class RatesService {
+-  constructor(private readonly provider: RatesProvider) {}
++  constructor(
++    private readonly provider: RatesProvider,
++    private readonly store: RatesStore,
++  ) {}
+ 
+   async current(base: string): Promise<Rates> {
+-    return this.provider.latest(base);
++    try {
++      return this.provider.latest(base);
++    } catch (err) {
++      logger.warn('rates provider unavailable, using stored rates', { base, error: String(err) });
++      return this.store.lastKnown(base);
++    }
+   }
+ 
+   async convert(amount: number, from: string, to: string): Promise<number> {

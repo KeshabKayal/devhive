@@ -1,0 +1,4 @@
+{
+  "title": "Make the room the first argument of the booking queries",
+  "body": "The other booking helpers take the room first. Align `isFree` with them and update the booking form."
+}

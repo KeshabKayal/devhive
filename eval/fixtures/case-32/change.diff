@@ -1,0 +1,22 @@
+diff --git a/src/changelog/releases.ts b/src/changelog/releases.ts
+index 3a454ef..73fa2a6 100644
+--- a/src/changelog/releases.ts
++++ b/src/changelog/releases.ts
+@@ -12,3 +12,17 @@ export async function publishedReleases(feed: ReleaseFeed, repository: string):
+   const releases = await feed.list(repository);
+   return [...releases].sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime());
+ }
++
++const VERSION_TAG = /^v(\d+)\.(\d+)\.\d+$/;
++
++export function groupByMinor(releases: Release[]): Map<string, Release[]> {
++  const groups = new Map<string, Release[]>();
++  for (const release of releases) {
++    const [, major, minor] = VERSION_TAG.exec(release.tag)!;
++    const key = `${major}.${minor}`;
++    const group = groups.get(key);
++    if (group) group.push(release);
++    else groups.set(key, [release]);
++  }
++  return groups;
++}

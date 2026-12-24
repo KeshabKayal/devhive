@@ -1,0 +1,4 @@
+{
+  "title": "Allow members to send wallet credit to each other",
+  "body": "Adds transfers between two wallets. The sender must have enough credit."
+}
