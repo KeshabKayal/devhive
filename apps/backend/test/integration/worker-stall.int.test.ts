@@ -17,6 +17,12 @@ import { startFlakyProxy, viaProxy } from './flaky-proxy.js';
 const baseUrl = process.env.TEST_DATABASE_URL;
 const DB = 'devhive_worker_stall_test';
 const NEVER = 600_000;
+/**
+ * Must stay well above the worker's 2 s poll interval, as in production (60 s): a healthy worker
+ * leaves a waiting job alone for up to one interval. At 2 s the two raced, and the watchdog
+ * sometimes restarted a worker that was only waiting for its next poll.
+ */
+const STALL_MS = 4_000;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function waitFor(what: string, fn: () => Promise<boolean> | boolean, timeoutMs = 15_000): Promise<void> {
@@ -77,19 +83,31 @@ describe.skipIf(!baseUrl)('stalled worker (Postgres + pg-boss)', () => {
   });
 
   /** Only pg-boss goes through the proxy: the API's own connections stay healthy, as in the outage. */
-  async function startWorker(o: { queryTimeoutMs: number; watchdog: boolean; run?: AgentRunner } & Partial<JobWorkerOptions>) {
+  async function startWorker(
+    o: { queryTimeoutMs: number; watchdog: boolean; run?: AgentRunner; holdRestart?: Promise<void> } & Partial<JobWorkerOptions>,
+  ) {
     const newBoss = () =>
       createBoss({ DATABASE_URL: viaProxy(url, proxy.port), DATABASE_SSL: 'disable', DATABASE_CA_CERT: undefined }, silentLogger, {
         queryTimeoutMs: o.queryTimeoutMs,
       });
+    /** The watchdog's replacement instance; it connects only once `holdRestart` resolves. */
+    const replacementBoss = () => {
+      const next = newBoss();
+      const start = next.start.bind(next);
+      next.start = async () => {
+        await o.holdRestart;
+        return start();
+      };
+      return next;
+    };
     const boss: PgBoss = newBoss();
     await boss.start();
     worker = new JobWorker({
       boss,
-      createBoss: o.watchdog ? newBoss : undefined,
+      createBoss: o.watchdog ? replacementBoss : undefined,
       pool,
       logger: silentLogger,
-      stallMs: 2_000,
+      stallMs: STALL_MS,
       watchdogIntervalMs: 200,
       publish: async () => {},
       run: async (job, ctx) => {
@@ -132,18 +150,24 @@ describe.skipIf(!baseUrl)('stalled worker (Postgres + pg-boss)', () => {
 
   it('reports the stall, restarts the worker and runs the waiting jobs once', async () => {
     // Without a query timeout the stuck poll never ends, so only the watchdog can help.
-    await startWorker({ queryTimeoutMs: NEVER, watchdog: true });
+    // The restart is held until the stall has been seen: it can be over within about 50 ms,
+    // which polling the status every 100 ms would miss.
+    let allowRestart = () => {};
+    const holdRestart = new Promise<void>((r) => (allowRestart = r));
+    await startWorker({ queryTimeoutMs: NEVER, watchdog: true, holdRestart });
     await freezeWorker();
 
     const ids = [await runDemo(), await runDemo()];
     expect(await worker.status()).toMatchObject({ state: 'idle', waitingJobs: 2 });
-    let sawStalled = false;
-    await waitFor('both jobs to succeed', async () => {
-      sawStalled ||= (await worker.status()).state === 'stalled';
-      return (await row(ids[1]!))?.status === 'succeeded' && (await row(ids[0]!))?.status === 'succeeded';
-    });
+    await waitFor('the stall to be reported', async () => (await worker.status()).state === 'stalled');
+    expect(await worker.status()).toMatchObject({ state: 'stalled', waitingJobs: 2, restarts: 0 });
+    expect(ran).toEqual([]);
 
-    expect(sawStalled).toBe(true);
+    allowRestart();
+    await waitFor(
+      'both jobs to succeed',
+      async () => (await row(ids[1]!))?.status === 'succeeded' && (await row(ids[0]!))?.status === 'succeeded',
+    );
     expect([...ran].sort()).toEqual([...ids].sort());
     expect(await row(ids[0]!)).toEqual({ status: 'succeeded', attempts: 1 });
     expect(await worker.status()).toMatchObject({ state: 'idle', waitingJobs: 0, restarts: 1 });
@@ -167,14 +191,14 @@ describe.skipIf(!baseUrl)('stalled worker (Postgres + pg-boss)', () => {
       queryTimeoutMs: NEVER,
       watchdog: true,
       run: async () => {
-        if (ran.length === 1) await sleep(5_000); // well past stallMs
+        if (ran.length === 1) await sleep(STALL_MS * 2);
         return { resultUrl: null };
       },
     });
     const first = await runDemo();
     await waitFor('the first job to start', () => ran.length === 1);
     const second = await runDemo();
-    await sleep(3_000);
+    await sleep(STALL_MS + 1_000); // the second job is overdue, but only because the first is running
     expect(await worker.status()).toMatchObject({ state: 'busy', waitingJobs: 1, restarts: 0 });
     await waitFor('both jobs', async () => (await row(second))?.status === 'succeeded');
     expect(ran).toEqual([first, second]);
@@ -217,11 +241,11 @@ describe.skipIf(!baseUrl)('stalled worker (Postgres + pg-boss)', () => {
     proxy.cut();
     const id = await runDemo();
     await waitFor('the stall to be reported', async () => (await worker.status()).state === 'stalled');
-    await sleep(2_500); // restart attempts fail meanwhile
+    await sleep(STALL_MS + 500); // restart attempts fail meanwhile
     expect(ran).toEqual([]);
     proxy.refuse(false);
     await waitFor('the job to succeed', async () => (await row(id))?.status === 'succeeded');
-    await sleep(2_500);
+    await sleep(STALL_MS + 500);
     expect(ran).toEqual([id]);
   }, 40_000);
 
