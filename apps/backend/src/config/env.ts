@@ -29,6 +29,10 @@ export const SHUTDOWN_OVERHEAD_MS = 15_000;
 const AZURE_DEFAULT_STOP_SECONDS = 5;
 const AZURE_MAX_STOP_SECONDS = 120;
 
+/** Also used by the eval harness, so it measures what production runs by default. */
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+export const DEFAULT_MAX_DIFF_CHARS = 12_000;
+
 const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 
 const baseSchema = z.object({
@@ -38,7 +42,7 @@ const baseSchema = z.object({
 
   // Gemini
   GEMINI_API_KEY: z.string({ error: 'is required' }).min(1, 'is required'),
-  GEMINI_MODEL: z.preprocess(emptyToUndefined, z.string().default('gemini-3.5-flash-lite')),
+  GEMINI_MODEL: z.preprocess(emptyToUndefined, z.string().default(DEFAULT_GEMINI_MODEL)),
   GEMINI_TIMEOUT_MS: intWithDefault(60_000, 1_000),
   GEMINI_MAX_RETRIES: intWithDefault(4, 0),
 
@@ -52,7 +56,7 @@ const baseSchema = z.object({
   DATABASE_SSL: z.preprocess(emptyToUndefined, z.enum(['disable', 'require', 'verify']).optional()),
   DATABASE_CA_CERT: optionalString,
   MAX_QUEUE_SIZE: intWithDefault(50),
-  MAX_DIFF_CHARS: intWithDefault(12_000, 1_000),
+  MAX_DIFF_CHARS: intWithDefault(DEFAULT_MAX_DIFF_CHARS, 1_000),
   /** How long a running job may keep going after SIGTERM before it is aborted and requeued. */
   SHUTDOWN_GRACE_MS: intWithDefault(25_000, 0),
 

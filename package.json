@@ -17,6 +17,7 @@
     "lint": "npm run lint --workspaces --if-present && npm run lint:eval",
     "lint:eval": "eslint eval",
     "test": "npm run build:shared && npm run test --workspaces --if-present && npm run test:eval",
+    "eval": "tsx --env-file-if-exists=apps/backend/.env eval/src/cli.ts",
     "test:eval": "vitest run --config eval/vitest.config.ts"
   },
   "engines": {
