@@ -12,6 +12,7 @@ export type RawGenerate = (args: {
     abortSignal: AbortSignal;
     systemInstruction?: string;
     responseMimeType?: string;
+    responseJsonSchema?: unknown;
     maxOutputTokens?: number;
     temperature?: number;
   };
@@ -27,6 +28,8 @@ export interface GenerateRequest {
   prompt: string;
   /** Ask the model for application/json output. */
   json?: boolean;
+  /** JSON Schema the output must follow (implies `json`). */
+  jsonSchema?: Record<string, unknown>;
   maxOutputTokens?: number;
   temperature?: number;
   signal?: AbortSignal;
@@ -142,7 +145,8 @@ export class GeminiClient {
           config: {
             abortSignal: controller.signal,
             ...(req.system ? { systemInstruction: req.system } : {}),
-            ...(req.json ? { responseMimeType: 'application/json' } : {}),
+            ...(req.json || req.jsonSchema ? { responseMimeType: 'application/json' } : {}),
+            ...(req.jsonSchema ? { responseJsonSchema: req.jsonSchema } : {}),
             ...(req.maxOutputTokens ? { maxOutputTokens: req.maxOutputTokens } : {}),
             ...(req.temperature !== undefined ? { temperature: req.temperature } : {}),
           },

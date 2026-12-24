@@ -1,4 +1,5 @@
 import { GeminiClient, type GenerateRequest } from './ai/client.js';
+import { parseReviewOutput, renderReview, reviewJsonSchema, type ReviewOutput } from './ai/findings.js';
 import {
   buildAutoPrPrompt,
   buildDocumentationPrompt,
@@ -53,11 +54,38 @@ export async function generateCodeForIssue(issue: IssueInput, call: CallOptions)
   return parseAutoPrOutput(res.text);
 }
 
+export interface ReviewResult {
+  review: ReviewOutput;
+  /** The review rendered for GitHub. */
+  markdown: string;
+}
+
+/**
+ * PR + diff → validated findings and the Markdown rendered from them.
+ * Both the live agent and the eval harness (eval/) go through this function.
+ */
+export async function runReview(
+  llm: GeminiClient,
+  pr: PullRequestInput,
+  options: CallOptions & { maxDiffChars: number; /** Fixed data boundary, for reproducible prompts. */ boundary?: string },
+): Promise<ReviewResult> {
+  const { maxDiffChars: limit, boundary, ...call } = options;
+  const { system, prompt } = buildReviewPrompt({ ...pr, diff: truncateDiff(pr.diff, limit) }, boundary);
+  const res = await llm.generate({
+    purpose: 'code-review',
+    system,
+    prompt,
+    jsonSchema: reviewJsonSchema,
+    temperature: 0.2,
+    ...call,
+  });
+  const review = parseReviewOutput(res.text);
+  return { review, markdown: sanitizeComment(renderReview(review)) };
+}
+
 /** AI Code Reviewer: PR + diff → Markdown review. */
 export async function reviewPullRequest(pr: PullRequestInput, call: CallOptions): Promise<string> {
-  const { system, prompt } = buildReviewPrompt({ ...pr, diff: truncateDiff(pr.diff, maxDiffChars) });
-  const res = await requireClient().generate({ purpose: 'code-review', system, prompt, temperature: 0.2, ...call });
-  return sanitizeComment(res.text);
+  return (await runReview(requireClient(), pr, { maxDiffChars, ...call })).markdown;
 }
 
 /** Auto-Documenter: merged PR + diff → changelog/README notes. */

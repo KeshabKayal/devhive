@@ -1,6 +1,9 @@
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { ALLOWED_EXTENSIONS, ALLOWED_ROOTS } from '../agents/pathGuard.js';
+import { numberDiffLines } from './diff.js';
+import { InvalidModelOutputError } from './errors.js';
+import { FINDING_CATEGORIES } from './findings.js';
 
 /**
  * Prompt construction for the three agents.
@@ -94,12 +97,7 @@ ${SECURITY_RULES}`;
   return { system, prompt };
 }
 
-export class InvalidModelOutputError extends Error {
-  constructor(message: string) {
-    super(`model returned invalid output: ${message}`);
-    this.name = 'InvalidModelOutputError';
-  }
-}
+export { InvalidModelOutputError };
 
 export function parseAutoPrOutput(raw: string): AutoPrOutput {
   const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
@@ -125,18 +123,38 @@ export interface PullRequestInput {
 }
 
 export function buildReviewPrompt(pr: PullRequestInput, boundary?: string): { system: string; prompt: string } {
+  const categories = Object.entries(FINDING_CATEGORIES)
+    .map(([name, meaning]) => `  - ${name}: ${meaning}`)
+    .join('\n');
   const system = `You are an expert code reviewer in an automated pipeline called DevHive.
-Review the pull request and respond in Markdown with:
-1. Overall assessment: approve / request changes / comment.
-2. Specific issues or suggestions, referencing file names and diff lines.
-3. At least one positive observation.
-4. A severity rating: 🟢 Low / 🟡 Medium / 🔴 High.
-If the diff was truncated, say which parts you could not review.
+Review the pull request and respond with ONLY a JSON object with these fields:
+- "summary": two or three sentences on what the change does and your overall assessment.
+  If the diff was truncated, say which parts you could not review.
+- "positive": one specific positive observation.
+- "findings": an array with one entry per distinct defect the change introduces or exposes. Each entry has:
+  - "file": the path of the changed file, exactly as in the diff.
+  - "line": the line number of the changed code responsible for the defect. Each diff line starts with its line
+    number in the new version of the file; removed lines have none, so use the nearest remaining line. When the
+    consequences show up in another file, still report the changed line that causes them.
+  - "category": the best match from the list below.
+  - "severity": "low", "medium" or "high".
+  - "explanation": what goes wrong, and for which input or sequence of events.
+  - "suggestedFix": optional, a short replacement snippet or instruction.
+
+Categories:
+${categories}
+
+Report real defects only: no style preferences, no praise, no requests for tests or documentation, and nothing you
+cannot justify from the code. An empty "findings" array is the right answer for a correct change.
 
 ${SECURITY_RULES}`;
   const prompt = `Review this pull request.\n\n${fenceUntrusted(
     'pull_request',
-    { title: pr.title, description: pr.body ?? '', diff: pr.diff ?? '(diff unavailable)' },
+    {
+      title: pr.title,
+      description: pr.body ?? '',
+      diff: pr.diff === undefined ? '(diff unavailable)' : numberDiffLines(pr.diff),
+    },
     boundary,
   )}`;
   return { system, prompt };

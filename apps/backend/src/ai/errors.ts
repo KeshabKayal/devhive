@@ -22,6 +22,14 @@ export function classifyGeminiError(status: number | undefined, raw: string): Ge
   return 'other';
 }
 
+/** The model answered, but not in the shape we asked for. Worth retrying: the next sample may be valid. */
+export class InvalidModelOutputError extends Error {
+  constructor(message: string) {
+    super(`model returned invalid output: ${message}`);
+    this.name = 'InvalidModelOutputError';
+  }
+}
+
 interface GeminiFailure {
   readonly status: number | undefined;
   readonly kind: GeminiErrorKind;

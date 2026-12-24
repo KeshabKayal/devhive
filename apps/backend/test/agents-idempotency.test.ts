@@ -49,6 +49,7 @@ beforeEach(() => {
     model: 'fake', timeoutMs: 1_000, maxRetries: 0,
     generate: async ({ config }) => {
       modelCalls++;
+      if (config.responseJsonSchema) return { text: JSON.stringify({ summary: 'Looks good.', positive: 'Small.', findings: [] }) };
       return config.responseMimeType === 'application/json'
         ? { text: JSON.stringify({ filename: 'src/utils/sum.ts', code: 'export const sum = (a: number, b: number) => a + b;', prTitle: 'feat: add sum', prBody: 'Adds sum.' }) }
         : { text: '**Assessment:** looks good.' };
