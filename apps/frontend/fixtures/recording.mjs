@@ -136,8 +136,13 @@ export function failedRun(ids) {
   return e;
 }
 
-/** Midnight Pacific is when the real quota resets; any time a few hours ahead will do here. */
-export const quotaResetAt = () => new Date(Math.ceil(Date.now() / 3_600_000 + 5) * 3_600_000).toISOString();
+/** The next midnight Pacific, as the API reports it (apps/backend/src/ai/quota.ts): the first full hour that is 00 there. */
+export function quotaResetAt(now = Date.now()) {
+  const pacificHour = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', hourCycle: 'h23' });
+  let t = (Math.floor(now / 3_600_000) + 1) * 3_600_000;
+  while (Number(pacificHour.format(t)) !== 0) t += 3_600_000;
+  return new Date(t).toISOString();
+}
 
 /** The daily AI quota is used up: one attempt, no retry. */
 export function quotaRun(ids, resetAt) {

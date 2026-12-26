@@ -13,6 +13,11 @@ describe('daily quota message', () => {
     expect(plain(localizeResetTime(FROM_API, 'en-US', 'America/New_York'))).toContain('after Dec 27, 3:00 AM EST.');
   });
 
+  it('shows midnight Pacific as 1:30 PM in India in December and 12:30 PM in July', () => {
+    expect(plain(dailyQuotaText('2026-12-26T08:00:00.000Z', 'en-US', 'Asia/Kolkata'))).toContain('after Dec 26, 1:30 PM GMT+5:30.');
+    expect(plain(dailyQuotaText('2026-07-15T07:00:00.000Z', 'en-US', 'Asia/Kolkata'))).toContain('after Jul 15, 12:30 PM GMT+5:30.');
+  });
+
   it('reads the same whether it comes from an error or from the settings', () => {
     expect(dailyQuotaText(RESET, 'en-US', 'UTC')).toBe(localizeResetTime(FROM_API, 'en-US', 'UTC'));
   });

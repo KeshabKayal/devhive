@@ -66,6 +66,19 @@ describe('nextDailyReset (midnight Pacific)', () => {
   });
 });
 
+describe('reset time with a fixed clock', () => {
+  it.each([
+    ['December (PST)', '2026-12-26T06:15:00Z', '2026-12-26T08:00:00.000Z'],
+    ['July (PDT, daylight saving)', '2026-07-15T06:15:00Z', '2026-07-15T07:00:00.000Z'],
+  ])('%s', (_name, now, reset) => {
+    vi.useFakeTimers({ now: new Date(now), toFake: ['Date'] });
+    expect(nextDailyReset().toISOString()).toBe(reset);
+    const err = new GeminiRequestError(429, new Error(body(PER_DAY)));
+    expect(err.quotaResetAt?.toISOString()).toBe(reset);
+    expect(publicErrorMessage(err)).toBe(`Today's free AI limit is used up. Demos work again after ${reset}.`);
+  });
+});
+
 describe('GeminiClient on a 429', () => {
   function failing(raw: string) {
     const generate = vi.fn(async () => {
