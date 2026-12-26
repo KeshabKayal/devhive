@@ -2,7 +2,7 @@ import express, { Router, type Express, type NextFunction, type Request, type Re
 import cors from 'cors';
 import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
-import type { JobSummary } from 'shared';
+import type { JobSummary, RunRecording } from 'shared';
 import type { Env } from './config/env.js';
 import type { Logger } from './logger.js';
 import { errorMessage } from './logger.js';
@@ -26,12 +26,18 @@ export interface AppDeps {
   /** Readiness: rejects when the database is unreachable. */
   workerStatus?: () => Promise<WorkerStatus>;
   listJobs?: (limit: number) => Promise<JobSummary[]>;
+  /** When the used-up daily AI quota resets; null while there is quota. */
+  quotaResetAt?: () => Promise<Date | null>;
+  /** A finished demo run to replay. Reads the database only. */
+  getRecording?: () => Promise<RunRecording | null>;
   runDemo?: (ipHash: string, opts: { bypassLimits: boolean }) => Promise<DemoResult>;
   github?: GitHubAdminApi;
 }
 
 /** A dead database connection must not leave the probe hanging. */
 const READY_TIMEOUT_MS = 5_000;
+/** The dashboard needs its config even when the database is slow. */
+const QUOTA_TIMEOUT_MS = 2_000;
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   let timer: NodeJS.Timeout;
@@ -65,7 +71,7 @@ function githubFailure(res: Response, logger: Logger, action: string, err: unkno
  * timers), so tests can drive it with supertest.
  *
  * Access model:
- *   public  – health, config, recent jobs (redacted outside DEMO_REPO), demo run (rate limited)
+ *   public  – health, config, recent jobs (redacted outside DEMO_REPO), recorded demo run, demo run (rate limited)
  *   GitHub  – POST /api/webhooks/github (HMAC-verified)
  *   admin   – everything that reads private data or writes to GitHub (X-Admin-Token)
  */
@@ -135,13 +141,20 @@ export function createApp(deps: AppDeps): Express {
   );
 
   // ── Public, read-only ───────────────────────────
-  app.get('/api/config', (_req, res) => {
+  app.get('/api/config', async (_req, res) => {
+    const resetAt = deps.quotaResetAt
+      ? await withTimeout(deps.quotaResetAt(), QUOTA_TIMEOUT_MS).catch((err: unknown) => {
+          logger.warn('Could not check the AI quota', { error: errorMessage(err) });
+          return null;
+        })
+      : null;
     res.json({
       demo: {
         enabled: Boolean(env.DEMO_REPO && deps.runDemo),
         repo: env.DEMO_REPO ?? null,
         perIpPerHour: env.DEMO_RATE_PER_IP_HOUR,
         perDay: env.DEMO_RATE_GLOBAL_DAY,
+        unavailableUntil: resetAt?.toISOString() ?? null,
       },
       triggerLabel: env.DEVHIVE_TRIGGER_LABEL,
     });
@@ -160,6 +173,15 @@ export function createApp(deps: AppDeps): Express {
     } catch (err) {
       logger.error('Failed to list jobs', { error: errorMessage(err) });
       res.status(500).json({ error: 'Failed to load jobs' });
+    }
+  });
+
+  app.get('/api/demo/recording', async (_req, res) => {
+    try {
+      res.json({ recording: env.DEMO_REPO && deps.getRecording ? await deps.getRecording() : null });
+    } catch (err) {
+      logger.error('Failed to load the recorded run', { error: errorMessage(err) });
+      res.status(500).json({ error: 'Failed to load the recorded run' });
     }
   });
 
@@ -183,6 +205,10 @@ export function createApp(deps: AppDeps): Express {
           case 'limited':
             res.setHeader('Retry-After', String(result.retryAfterSeconds));
             res.status(429).json({ error: result.reason, retryAfterSeconds: result.retryAfterSeconds });
+            return;
+          case 'quota':
+            res.setHeader('Retry-After', String(result.retryAfterSeconds));
+            res.status(503).json({ error: result.reason, retryAfterSeconds: result.retryAfterSeconds });
             return;
           case 'rejected':
             res.status(503).json({ error: result.reason });

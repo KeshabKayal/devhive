@@ -1,4 +1,4 @@
-import type { JobSummary } from 'shared';
+import type { JobSummary, RunRecording } from 'shared';
 import { API_URL } from './config';
 
 const TOKEN_KEY = 'devhive.adminToken';
@@ -43,7 +43,14 @@ async function request<T>(path: string, init: RequestInit & { admin?: boolean } 
 }
 
 export interface PublicConfig {
-  demo: { enabled: boolean; repo: string | null; perIpPerHour: number; perDay: number };
+  demo: {
+    enabled: boolean;
+    repo: string | null;
+    perIpPerHour: number;
+    perDay: number;
+    /** When the used-up daily AI quota resets; null while there is quota. */
+    unavailableUntil?: string | null;
+  };
   triggerLabel: string;
 }
 
@@ -71,6 +78,7 @@ export interface WebhookInfo {
 export const api = {
   config: () => request<PublicConfig>('/api/config'),
   jobs: (limit = 20) => request<{ jobs: JobSummary[] }>(`/api/jobs?limit=${limit}`),
+  recording: () => request<{ recording: RunRecording | null }>('/api/demo/recording'),
   runDemo: () => request<{ status: 'enqueued'; jobId: string; repo: string }>('/api/demo/run', { method: 'POST' }),
 
   // Admin

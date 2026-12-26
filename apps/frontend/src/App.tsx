@@ -3,6 +3,7 @@ import {
   Check,
   ChevronDown,
   Clock,
+  History,
   Link2,
   Lock,
   LockOpen,
@@ -23,18 +24,25 @@ import { useLiveFeed, type ConnectionState } from './useLiveFeed';
 import { useTheme, type ThemePref } from './theme';
 import { groupLogs } from './lib/logModel';
 import { buildPipeline } from './lib/pipeline';
+import { demoAvailability } from './lib/demo';
+import { dailyQuotaText, isDailyQuotaError, localizeResetTime } from './lib/quota';
+import { recordingLabel } from './lib/replay';
 import { Pipeline } from './components/Pipeline';
 import { RunLog, type LogFilter } from './components/RunLog';
 import { ActivityTable } from './components/ActivityTable';
 import { Dialog } from './components/Dialog';
 import { AGENTS } from './components/agents';
 import { useNow } from './hooks/useNow';
+import { useReplay } from './hooks/useReplay';
 import { timeAgo } from './lib/format';
 
 const SOURCE_URL = 'https://github.com/KeshabKayal/devhive';
 const AUTHOR_URL = 'https://github.com/KeshabKayal';
 
 const loadConfig = () => api.config();
+const loadRecording = () => api.recording();
+/** After a failed start, how long the recorded run leads when the API gives no retry time. */
+const DEMO_ERROR_PAUSE_MS = 60_000;
 
 type DemoNotice =
   | { kind: 'ok'; text: string }
@@ -78,8 +86,18 @@ function App() {
   const { logs, jobs, jobsLoaded, connection, connectCount, isAdminStream, pushLog } = useLiveFeed(token);
   const [theme, setTheme] = useTheme();
 
-  // Retried until the API answers, and refetched on every WebSocket (re)connect.
-  const { data: config, slow: configSlow, error: configError } = useRetryingLoad(loadConfig, connectCount, !CONFIG_ERROR);
+  // Retried until the API answers, and refetched on every WebSocket (re)connect,
+  // when a run reports that the daily AI quota is used up, and when a demo could not start.
+  const [demoBlockedUntil, setDemoBlockedUntil] = useState<number | null>(null);
+  const quotaFailure = jobs.find((j) => isDailyQuotaError(j.error))?.id ?? '';
+  const { data: config, slow: configSlow, error: configError } = useRetryingLoad(
+    loadConfig,
+    `${connectCount}:${quotaFailure}:${demoBlockedUntil ?? ''}`,
+    !CONFIG_ERROR,
+  );
+  const { data: recorded } = useRetryingLoad(loadRecording, 0, !CONFIG_ERROR);
+  const recording = recorded?.recording ?? null;
+  const replay = useReplay();
   const [demoBusy, setDemoBusy] = useState(false);
   const [demoNotice, setDemoNotice] = useState<DemoNotice | null>(null);
   const [logFilter, setLogFilter] = useState<LogFilter>('all');
@@ -148,13 +166,16 @@ function App() {
     setDemoNotice(null);
     try {
       const res = await api.runDemo();
+      replay.stop();
+      setDemoBlockedUntil(null);
       setDemoNotice({ kind: 'ok', text: `Started on ${res.repo}. Follow it in the pipeline and the run log.` });
     } catch (err) {
       const e = err as ApiError;
+      setDemoBlockedUntil(Date.now() + (e.retryAfterSeconds ? e.retryAfterSeconds * 1000 : DEMO_ERROR_PAUSE_MS));
       if (e.status === 429) {
         setDemoNotice({ kind: 'limit', text: e.message, retryMinutes: e.retryAfterSeconds ? Math.ceil(e.retryAfterSeconds / 60) : null });
       } else {
-        setDemoNotice({ kind: 'err', text: e.message });
+        setDemoNotice({ kind: 'err', text: localizeResetTime(e.message) });
       }
     } finally {
       setDemoBusy(false);
@@ -259,25 +280,39 @@ function App() {
 
   // ── Derived ───────────────────────────────────
 
-  const { groups, system } = useMemo(() => groupLogs(logs), [logs]);
-  const jobsById = useMemo(() => new Map<string, JobSummary>(jobs.map((j) => [j.id, j])), [jobs]);
+  // While a recorded run is open it replaces the live run in the pipeline and the log.
+  // Recent activity always shows the real jobs.
+  const recordedView = replay.view;
+  const runJobs = recordedView?.jobs ?? jobs;
+  const { groups: liveGroups, system } = useMemo(() => groupLogs(logs), [logs]);
+  const groups = useMemo(() => (recordedView ? groupLogs(recordedView.logs).groups : liveGroups), [recordedView, liveGroups]);
+  const jobsById = useMemo(() => new Map<string, JobSummary>(runJobs.map((j) => [j.id, j])), [runJobs]);
   const activityByJob = useMemo(
     () => new Map(groups.map((g) => [g.jobId, g.attempts[g.attempts.length - 1]?.activity ?? null])),
     [groups],
   );
   const pipeline = useMemo(
-    () => buildPipeline(jobs, triggerLabel, (j) => activityByJob.get(j.id) ?? null),
-    [jobs, triggerLabel, activityByJob],
+    () => buildPipeline(runJobs, triggerLabel, (j) => activityByJob.get(j.id) ?? null),
+    [runJobs, triggerLabel, activityByJob],
   );
   // Keeps "Last run, 5 min ago" current.
   const now = useNow(pipeline.endedAt !== null, 30_000);
-  const logEmpty = groups.length === 0;
+  const logEmpty = groups.length === 0 && !recordedView;
   const filteredRepos = repos.filter((r) => r.full_name.toLowerCase().includes(repoSearch.toLowerCase()));
   const demo = config?.demo;
+  const demoNow = useNow(Boolean(demo?.unavailableUntil) || demoBlockedUntil !== null, 15_000);
+  const { live: demoLive, quotaResetAt } = demoAvailability({
+    config,
+    configFailed: configError !== null,
+    blockedUntil: demoBlockedUntil,
+    now: demoNow,
+  });
   const ThemeIcon = THEME_ICON[theme];
   const adminNotes = system.filter((l) => !l.message.startsWith('Connected to') && !l.message.startsWith('Admin stream'));
   const lastAdminNote = adminNotes[adminNotes.length - 1];
-  const pipelineCaption = !jobsLoaded
+  const pipelineCaption = recordedView
+    ? pipeline.repo
+    : !jobsLoaded
     ? 'Loading the latest run…'
     : jobs.length === 0
       ? 'Nothing has run yet.'
@@ -295,7 +330,7 @@ function App() {
     <section className="block" aria-labelledby="log-title">
       <div className="section-head">
         <h2 id="log-title">Run log</h2>
-        {!logEmpty && (
+        {groups.length > 0 && (
           <div className="segmented" role="group" aria-label="Show runs for">
             {(['all', 'auto-pr', 'code-review', 'auto-document'] as LogFilter[]).map((f) => (
               <button key={f} type="button" aria-pressed={logFilter === f} onClick={() => setLogFilter(f)}>
@@ -305,7 +340,20 @@ function App() {
           </div>
         )}
       </div>
-      <RunLog groups={groups} jobsById={jobsById} filter={logFilter} />
+      {recordedView && <p className="recorded-label muted small">{recordingLabel(recordedView.recordedAt)}</p>}
+      <RunLog
+        key={recordedView ? `recorded-${recordedView.startedAt}` : 'live'}
+        groups={groups}
+        jobsById={jobsById}
+        filter={logFilter}
+        emptyText={
+          recordedView
+            ? recordedView.hasLogs
+              ? 'The replay is starting.'
+              : 'This run is from before logs were saved. The pipeline shows its steps, timings and links.'
+            : undefined
+        }
+      />
       {system.length > 0 && (
         <details className="raw raw-system">
           <summary>
@@ -331,6 +379,27 @@ function App() {
       </div>
       <ActivityTable jobs={jobs} loaded={jobsLoaded} />
     </section>
+  );
+
+  const recordedButton = recording && (
+    <button type="button" className={`btn ${demoLive ? 'btn-secondary' : 'btn-primary'}`} onClick={() => replay.start(recording)} id="watch-recorded-btn">
+      <History size={15} aria-hidden="true" />
+      Watch a recorded run
+    </button>
+  );
+  const liveButton = (
+    <button
+      type="button"
+      className={`btn ${demoLive || !recording ? 'btn-primary' : 'btn-secondary'}`}
+      onClick={runDemo}
+      // Admins may try anyway: the server lets them past the quota check.
+      disabled={!demo?.enabled || demoBusy || (quotaResetAt !== null && !isAdmin)}
+      id="run-demo-btn"
+      aria-busy={demoBusy}
+    >
+      <Play size={15} aria-hidden="true" />
+      {demoBusy ? 'Starting…' : 'Run live demo'}
+    </button>
   );
 
   return (
@@ -464,7 +533,8 @@ function App() {
           <h1>Label an issue. Get a reviewed pull request.</h1>
           <p className="lede">
             DevHive is three GitHub agents. Label an issue <code>{triggerLabel}</code> and one writes the change and opens a pull
-            request, another reviews every pull request, and a third documents each merge. Everything below is live.
+            request, another reviews every pull request, and a third documents each merge.{' '}
+            {recordedView ? 'The pipeline and log below show a recorded run.' : 'Everything below is live.'}
           </p>
         </section>
 
@@ -481,44 +551,58 @@ function App() {
               <h2 id="pipeline-title">Pipeline</h2>
               <p className="muted small">{pipelineCaption}</p>
             </div>
-            <Pipeline view={pipeline} loading={!jobsLoaded} />
+            {recordedView && (
+              <div className="banner recorded-banner" role="status">
+                <History size={15} aria-hidden="true" />
+                <p>
+                  <strong>{recordingLabel(recordedView.recordedAt)}</strong>{' '}
+                  <span>{recordedView.done ? 'End of the replay.' : 'A replay with long waits shortened. Nothing is running now.'}</span>
+                </p>
+                <button type="button" className="btn btn-quiet" onClick={replay.stop} id="close-recorded-btn">
+                  Back to live
+                </button>
+              </div>
+            )}
+            <Pipeline
+              view={pipeline}
+              loading={!recordedView && !jobsLoaded}
+              label={recordedView ? recordingLabel(recordedView.recordedAt) : undefined}
+            />
           </div>
 
           <aside className="demo" aria-label="Live demo">
-            {demo?.enabled ? (
-              <>
-                <button type="button" className="btn btn-primary" onClick={runDemo} disabled={demoBusy} id="run-demo-btn" aria-busy={demoBusy}>
-                  <Play size={15} aria-hidden="true" />
-                  {demoBusy ? 'Starting…' : 'Run live demo'}
-                </button>
-                <p className="demo-note">
-                  Opens a real pull request on{' '}
-                  <a href={`https://github.com/${demo.repo}/pulls`} target="_blank" rel="noopener noreferrer">
-                    {demo.repo}
-                  </a>
-                  , then reviews it. {demo.perIpPerHour} runs an hour per visitor.
-                </p>
-              </>
+            <div className="demo-actions">
+              {/* The button that works comes first. */}
+              {demoLive ? liveButton : recordedButton}
+              {demoLive ? recordedButton : liveButton}
+            </div>
+            {quotaResetAt ? (
+              <p className="demo-note" role="status">
+                {dailyQuotaText(quotaResetAt)}
+              </p>
+            ) : demo?.enabled ? (
+              <p className="demo-note">
+                Opens a real pull request on{' '}
+                <a href={`https://github.com/${demo.repo}/pulls`} target="_blank" rel="noopener noreferrer">
+                  {demo.repo}
+                </a>
+                , then reviews it. {demo.perIpPerHour} runs an hour per visitor.
+              </p>
             ) : (
-              <>
-                <button type="button" className="btn btn-primary" disabled>
-                  <Play size={15} aria-hidden="true" />
-                  Run live demo
-                </button>
-                <p className="demo-note" aria-live="polite">
-                  {config
-                    ? 'The live demo is switched off on this deployment.'
-                    : configError
-                      ? `Could not load the demo settings: ${configError}`
-                      : configSlow
-                        ? 'The API is waking up, retrying…'
-                        : CONFIG_ERROR
-                          ? 'The demo is unavailable on this build.'
-                          : 'Loading demo settings…'}
-                </p>
-              </>
+              <p className="demo-note" aria-live="polite">
+                {config
+                  ? 'The live demo is switched off on this deployment.'
+                  : configError
+                    ? `Could not load the demo settings: ${configError}`
+                    : configSlow
+                      ? 'The API is waking up, retrying…'
+                      : CONFIG_ERROR
+                        ? 'The demo is unavailable on this build.'
+                        : 'Loading demo settings…'}
+              </p>
             )}
-            {demoNotice && (
+            {/* Once the settings say the quota is used up, the note above already explains it. */}
+            {demoNotice && !(quotaResetAt && isDailyQuotaError(demoNotice.text)) && (
               <div className={`notice notice-${demoNotice.kind}`} role={demoNotice.kind === 'ok' ? 'status' : 'alert'}>
                 {demoNotice.kind === 'ok' ? (
                   <Check size={15} aria-hidden="true" />

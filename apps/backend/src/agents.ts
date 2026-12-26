@@ -35,7 +35,7 @@ function parseRepo(fullName: string): { owner: string; repo: string } {
   return { owner, repo };
 }
 
-export async function runAgentJob(job: QueueJob, { signal, onLlmCall }: AgentContext): Promise<AgentResult> {
+export async function runAgentJob(job: QueueJob, { signal, onLlmCall, onLog }: AgentContext): Promise<AgentResult> {
   const agentId = `agent-${job.type}-${job.id.slice(0, 8)}`;
   const call = { signal, onCall: onLlmCall };
   const useGitHub = isGitHubConfigured();
@@ -50,7 +50,9 @@ export async function runAgentJob(job: QueueJob, { signal, onLlmCall }: AgentCon
     }, scope);
   };
   const sendLog = (message: string) => {
-    broadcast({ type: 'log', data: `[${job.type}] ${message}`, jobId: job.id }, scope);
+    const line = `[${job.type}] ${message}`;
+    broadcast({ type: 'log', data: line, jobId: job.id }, scope);
+    onLog?.(line);
   };
   const echo = (text: string) => {
     const lines = text.split('\n').filter((l) => l.trim());

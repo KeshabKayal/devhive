@@ -136,6 +136,37 @@ export function failedRun(ids) {
   return e;
 }
 
+/** Midnight Pacific is when the real quota resets; any time a few hours ahead will do here. */
+export const quotaResetAt = () => new Date(Math.ceil(Date.now() / 3_600_000 + 5) * 3_600_000).toISOString();
+
+/** The daily AI quota is used up: one attempt, no retry. */
+export function quotaRun(ids, resetAt) {
+  const pr = { id: ids.pr, type: 'auto-pr', source: 'demo', createdMs: 0, targetNumber: 0 };
+  const used = `Today's free AI limit is used up. Demos work again after ${resetAt}.`;
+  return [
+    [0, update(pr, { status: 'queued' })],
+    [250, update(pr, { status: 'running', attempts: 1, startedMs: 250 })],
+    [260, log(pr, 'Agent initialized (attempt 1).')],
+    [400, log(pr, 'Analyzing issue: "Add a tiny LRU cache"')],
+    [450, log(pr, 'Calling Gemini to generate code and a PR draft...')],
+    [900, log(pr, `ERROR: ${used}`)],
+    [950, update(pr, { status: 'failed', attempts: 1, startedMs: 250, finishedMs: 950, error: used, metrics: metrics(0, 0, 450) })],
+  ];
+}
+
+/** GET /api/demo/recording: a successful run from six days ago, as the database would return it. */
+export function savedRun() {
+  const t0 = Date.now() - 6 * 24 * 3_600_000;
+  const jobs = new Map();
+  const logs = [];
+  for (const [ms, m] of successRun({ pr: '0d3c5f7a-1b2c-4d3e-8f90-a1b2c3d4e5f6', review: '1e4d6a8b-2c3d-4e5f-9a01-b2c3d4e5f607' })) {
+    const msg = typeof m === 'function' ? m({ t0, now: () => t0 + ms }) : m;
+    if (msg.type === 'job:update') jobs.set(msg.data.id, msg.data);
+    if (msg.type === 'log') logs.push({ jobId: msg.jobId, at: new Date(t0 + ms).toISOString(), message: msg.data });
+  }
+  return { recordedAt: new Date(t0).toISOString(), jobs: [...jobs.values()], logs };
+}
+
 /** Older finished jobs for the activity table. */
 export function history(now) {
   const ago = (min) => new Date(now - min * 60_000).toISOString();

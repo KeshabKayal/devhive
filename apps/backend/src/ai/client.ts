@@ -3,6 +3,7 @@ import { NonRetryableError } from '../errors.js';
 import { errorMessage } from '../logger.js';
 import type { LlmCallRecord } from '../jobs/store.js';
 import { GeminiRequestError, GeminiUnavailableError } from './errors.js';
+import { isDailyQuotaError } from './quota.js';
 
 /** The subset of the Gemini SDK we use; injectable so tests can fake it. */
 export type RawGenerate = (args: {
@@ -72,10 +73,11 @@ function statusOf(err: unknown): number | undefined {
   return typeof s === 'number' ? s : undefined;
 }
 
-/** 429 / 5xx / timeouts / network errors are worth retrying; other 4xx are not. */
+/** 429 / 5xx / timeouts / network errors are worth retrying; other 4xx and a used-up daily quota are not. */
 export function isRetryable(err: unknown): boolean {
   if (err instanceof LlmTimeoutError) return true;
   const status = statusOf(err);
+  if (isDailyQuotaError(status, errorMessage(err))) return false;
   if (status !== undefined) return RETRYABLE_STATUS.has(status);
   return !(err instanceof NonRetryableError); // network failure, empty response, etc.
 }

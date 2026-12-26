@@ -92,6 +92,16 @@ export interface JobSummary {
   metrics: JobMetrics;
 }
 
+/** A finished demo run, saved in the database, for the dashboard to replay. */
+export interface RunRecording {
+  /** When the run started. */
+  recordedAt: string;
+  /** Its jobs in order, in their final state. */
+  jobs: JobSummary[];
+  /** The live log as it was sent. Empty for runs from before logs were saved. */
+  logs: Array<{ jobId: string; at: string; message: string }>;
+}
+
 // ──────────────────────────────────────────────
 // Agent Status
 // ──────────────────────────────────────────────

@@ -51,12 +51,12 @@ function StageCell({ stage, detail, now, track }: { stage: Stage; detail: string
   );
 }
 
-export function Pipeline({ view, loading = false }: { view: PipelineView; loading?: boolean }) {
+export function Pipeline({ view, loading = false, label = 'Latest run' }: { view: PipelineView; loading?: boolean; label?: string }) {
   // Queued counts too: a long wait changes the text.
   const ticking = view.stages.some((s) => s.state === 'running' || s.state === 'queued');
   const now = useNow(ticking);
   return (
-    <ol className="pipeline" aria-label="Latest run" aria-busy={loading}>
+    <ol className="pipeline" aria-label={label} aria-busy={loading}>
       {view.stages.map((stage, i) => (
         <StageCell key={stage.key} stage={stage} detail={detailAt(stage, view.isDemo, now)} now={now} track={i < view.connectors.length ? (view.connectors[i] ? 'on' : 'off') : null} />
       ))}

@@ -76,6 +76,18 @@ export const MIGRATIONS: Array<{ version: number; name: string; sql: string }> =
       CREATE INDEX llm_calls_job_id_idx ON devhive.llm_calls (job_id);
     `,
   },
+  {
+    version: 2,
+    name: 'saved run logs and the daily AI quota',
+    sql: `
+      -- The live log of a successful DEMO_REPO job: [{ at, message }]. Plain json, not jsonb:
+      -- model output may contain \\u0000, which jsonb rejects.
+      ALTER TABLE devhive.jobs ADD COLUMN run_log json;
+      -- Set when the job failed because the model's daily quota was used up.
+      ALTER TABLE devhive.jobs ADD COLUMN ai_quota_reset_at timestamptz;
+      CREATE INDEX jobs_ai_quota_idx ON devhive.jobs (ai_quota_reset_at) WHERE ai_quota_reset_at IS NOT NULL;
+    `,
+  },
 ];
 
 /** Apply pending migrations. Safe to call from several instances at once. */

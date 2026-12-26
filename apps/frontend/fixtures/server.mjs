@@ -15,6 +15,7 @@
  *   retrying      the agent hit a temporary error and is waiting to retry
  *   failed        the retry failed too: final failure
  *   ratelimited   a finished run; "Run live demo" answers 429
+ *   quota         the daily AI quota is used up: "Watch a recorded run" is the main button
  *   reconnecting  the WebSocket refuses connections
  *   waking        the API does not answer for 15 s (cold start)
  *   disabled      the demo is switched off on the server
@@ -27,12 +28,12 @@ import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer, WebSocket } from 'ws';
 import { createServer as createVite } from 'vite';
-import { DEMO_REPO, failedRun, history, successRun } from './recording.mjs';
+import { DEMO_REPO, failedRun, history, quotaResetAt, quotaRun, savedRun, successRun } from './recording.mjs';
 
 const PORT = Number(process.env.PORT ?? 4600);
 const ADMIN_TOKEN = 'fixture-admin';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SCENARIOS = ['empty', 'demo', 'running', 'finished', 'retrying', 'failed', 'ratelimited', 'reconnecting', 'waking', 'disabled'];
+const SCENARIOS = ['empty', 'demo', 'running', 'finished', 'retrying', 'failed', 'ratelimited', 'quota', 'reconnecting', 'waking', 'disabled'];
 
 /** @type {{ name: string, startedAt: number, history: object[], runs: Array<{ t0: number, holdMs: number, events: Array<[number, any]> }>, demoRuns: number }} */
 let world;
@@ -52,6 +53,10 @@ function setScenario(name) {
   if (name === 'running') world.runs.push(past(successRun(newIds()), 9_000, 9_000));
   if (name === 'finished' || name === 'ratelimited') world.runs.push(past(successRun(newIds()), 60_000));
   if (name === 'retrying') world.runs.push(past(failedRun(newIds()), 6_000, 6_000));
+  if (name === 'quota') {
+    world.quotaResetAt = quotaResetAt();
+    world.runs.push(past(quotaRun(newIds(), world.quotaResetAt), 60_000));
+  }
   if (name === 'failed') world.runs.push(past(failedRun(newIds()), 40_000));
   // Clients reconnect and get the new world.
   for (const client of wss?.clients ?? []) client.close(1012, 'fixture scenario changed');
@@ -122,12 +127,16 @@ async function api(req, res, url) {
   const admin = req.headers['x-admin-token'] === ADMIN_TOKEN;
   if (route === 'GET /api/config') {
     return send(res, 200, {
-      demo: { enabled: world.name !== 'disabled', repo: world.name === 'disabled' ? null : DEMO_REPO, perIpPerHour: 3, perDay: 20 },
+      demo: { enabled: world.name !== 'disabled', repo: world.name === 'disabled' ? null : DEMO_REPO, perIpPerHour: 3, perDay: 20, unavailableUntil: world.quotaResetAt ?? null },
       triggerLabel: 'devhive',
     });
   }
   if (route === 'GET /api/jobs') return send(res, 200, { jobs: jobSnapshot() });
+  if (route === 'GET /api/demo/recording') return send(res, 200, { recording: world.name === 'empty' ? null : savedRun() });
   if (route === 'POST /api/demo/run') {
+    if (world.quotaResetAt) {
+      return send(res, 503, { error: `Today's free AI limit is used up. Demos work again after ${world.quotaResetAt}.`, retryAfterSeconds: 18_000 });
+    }
     if (world.name === 'disabled') return send(res, 404, { error: 'The demo is not enabled on this server.' });
     if (world.name === 'ratelimited' || world.demoRuns >= 3) {
       return send(res, 429, { error: 'Demo limit reached: 3 runs per hour per visitor.', retryAfterSeconds: 2_460 }, { 'Retry-After': '2460' });

@@ -1,4 +1,4 @@
-import type { JobSource, JobStatus, JobSummary, JobType, QueueJob, WebhookPayload } from 'shared';
+import type { JobSource, JobStatus, JobSummary, JobType, QueueJob, RunRecording, WebhookPayload } from 'shared';
 import type { Queryable } from '../db/pool.js';
 
 interface JobRow {
@@ -35,6 +35,12 @@ export interface NewJob {
   deliveryId: string | null;
   payload: WebhookPayload;
   requesterIpHash: string | null;
+}
+
+/** One line of the live log, as stored in devhive.jobs.run_log. */
+export interface SavedLogLine {
+  at: string;
+  message: string;
 }
 
 export interface LlmCallRecord {
@@ -184,27 +190,79 @@ export const jobStore = {
     );
   },
 
-  async markSucceeded(db: Queryable, id: string, resultUrl: string | null): Promise<void> {
+  async markSucceeded(db: Queryable, id: string, resultUrl: string | null, log: SavedLogLine[] | null = null): Promise<void> {
     await db.query(
       `UPDATE devhive.jobs
-          SET status = 'succeeded', result_url = $2, finished_at = now(), error = NULL,
+          SET status = 'succeeded', result_url = $2, run_log = $3::json, finished_at = now(), error = NULL,
               latency_ms = (EXTRACT(EPOCH FROM (now() - started_at)) * 1000)::int
         WHERE id = $1`,
-      [id, resultUrl],
+      [id, resultUrl, log && JSON.stringify(log)],
     );
   },
 
   /** final=false puts the job back to 'queued' (pg-boss will retry it). */
-  async markFailed(db: Queryable, id: string, error: string, final: boolean): Promise<void> {
+  async markFailed(db: Queryable, id: string, error: string, final: boolean, quotaResetAt: Date | null = null): Promise<void> {
     await db.query(
       `UPDATE devhive.jobs
-          SET status = $3, error = left($2, 2000),
+          SET status = $3, error = left($2, 2000), ai_quota_reset_at = $4,
               finished_at = CASE WHEN $3 = 'failed' THEN now() ELSE NULL END,
               latency_ms = CASE WHEN $3 = 'failed'
                              THEN (EXTRACT(EPOCH FROM (now() - started_at)) * 1000)::int ELSE NULL END
         WHERE id = $1`,
-      [id, error, final ? 'failed' : 'queued'],
+      [id, error, final ? 'failed' : 'queued', quotaResetAt],
     );
+  },
+
+  /**
+   * When the used-up daily AI quota resets, or null if it is not used up. A
+   * model call that worked after the failure means there is quota again (e.g.
+   * the key or the model was changed).
+   */
+  async quotaResetAt(db: Queryable): Promise<Date | null> {
+    const { rows } = await db.query<{ reset_at: Date | null }>(
+      `SELECT max(j.ai_quota_reset_at) AS reset_at
+         FROM devhive.jobs j
+        WHERE j.ai_quota_reset_at > now()
+          AND NOT EXISTS (SELECT 1 FROM devhive.llm_calls c WHERE c.status = 'ok' AND c.created_at > j.finished_at)`,
+    );
+    return rows[0]?.reset_at ?? null;
+  },
+
+  /**
+   * The demo run to replay: the newest one that went through without a retry,
+   * with its review. Runs whose log was saved come first; older ones have none.
+   */
+  async getRecording(db: Queryable, demoRepo: string): Promise<RunRecording | null> {
+    const { rows } = await db.query<JobRow & { run_log: SavedLogLine[] | null }>(
+      `WITH run AS (
+         SELECT pr.id AS pr_id, review.id AS review_id
+           FROM devhive.jobs pr
+           LEFT JOIN LATERAL (
+             SELECT r.id, r.run_log
+               FROM devhive.jobs r
+              WHERE r.type = 'code-review' AND r.status = 'succeeded' AND r.attempts = 1 AND r.repo = pr.repo
+                AND r.target_number = substring(pr.result_url from '/pull/([0-9]+)')::int
+              ORDER BY r.created_at
+              LIMIT 1
+           ) review ON true
+          WHERE pr.type = 'auto-pr' AND pr.source = 'demo' AND pr.status = 'succeeded' AND pr.attempts = 1
+            AND pr.result_url IS NOT NULL AND lower(pr.repo) = lower($1)
+          ORDER BY (pr.run_log IS NOT NULL AND review.run_log IS NOT NULL) DESC, (review.id IS NOT NULL) DESC, pr.finished_at DESC
+          LIMIT 1
+       )
+       SELECT ${SUMMARY_COLUMNS}, run_log
+         FROM devhive.jobs
+        WHERE id IN (SELECT pr_id FROM run UNION ALL SELECT review_id FROM run)
+        ORDER BY created_at`,
+      [demoRepo],
+    );
+    const first = rows[0];
+    if (!first) return null;
+    return {
+      recordedAt: first.created_at.toISOString(),
+      jobs: rows.map(toSummary),
+      logs: rows.flatMap((r) => (r.run_log ?? []).map((l) => ({ jobId: r.id, at: l.at, message: l.message }))),
+    };
   },
 
   /** Store one model call and roll it up into the job's totals. */

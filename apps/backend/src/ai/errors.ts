@@ -1,11 +1,13 @@
 import { NonRetryableError } from '../errors.js';
 import { errorMessage } from '../logger.js';
+import { dailyQuotaMessage, isDailyQuotaError, nextDailyReset } from './quota.js';
 
-export type GeminiErrorKind = 'model-unavailable' | 'rate-limited' | 'unsupported-location' | 'invalid-key' | 'other';
+export type GeminiErrorKind = 'model-unavailable' | 'daily-quota' | 'rate-limited' | 'unsupported-location' | 'invalid-key' | 'other';
 
 /** Short, visitor-safe text for each kind. The raw error (often JSON) only goes to the server logs. */
 export const GEMINI_PUBLIC_MESSAGES: Record<GeminiErrorKind, string> = {
   'model-unavailable': 'The AI model is unavailable right now. Please try again later.',
+  'daily-quota': "Today's free AI limit is used up.", // the reset time is added when it is known
   'rate-limited': 'The AI service is busy (rate limit reached). Please try again in a minute.',
   'unsupported-location': "The AI service isn't available in this server's region.",
   'invalid-key': "The AI service rejected the server's API key.",
@@ -17,6 +19,7 @@ export function classifyGeminiError(status: number | undefined, raw: string): Ge
   if (/user location is not supported/i.test(raw)) return 'unsupported-location';
   if (/api[ _]key[ _](not[ _]valid|invalid|expired)|API_KEY_INVALID|API key expired/i.test(raw)) return 'invalid-key';
   if (status === 401 || status === 403 || /PERMISSION_DENIED|UNAUTHENTICATED/.test(raw)) return 'invalid-key';
+  if (isDailyQuotaError(status, raw)) return 'daily-quota';
   if (status === 429 || /RESOURCE_EXHAUSTED/.test(raw)) return 'rate-limited';
   if (status === 404 || /NOT_FOUND/.test(raw)) return 'model-unavailable';
   return 'other';
@@ -36,11 +39,13 @@ interface GeminiFailure {
   readonly publicMessage: string;
 }
 
-/** A Gemini call failed in a way retrying will not fix (bad key, unknown model, region, …). */
+/** A Gemini call failed in a way retrying will not fix (bad key, unknown model, region, daily quota, …). */
 export class GeminiRequestError extends NonRetryableError implements GeminiFailure {
   readonly status: number | undefined;
   readonly kind: GeminiErrorKind;
   readonly publicMessage: string;
+  /** For 'daily-quota': when the model can be called again. */
+  readonly quotaResetAt: Date | null;
 
   constructor(status: number | undefined, cause: unknown) {
     const raw = errorMessage(cause);
@@ -48,7 +53,8 @@ export class GeminiRequestError extends NonRetryableError implements GeminiFailu
     this.name = 'GeminiRequestError';
     this.status = status;
     this.kind = classifyGeminiError(status, raw);
-    this.publicMessage = GEMINI_PUBLIC_MESSAGES[this.kind];
+    this.quotaResetAt = this.kind === 'daily-quota' ? nextDailyReset() : null;
+    this.publicMessage = this.quotaResetAt ? dailyQuotaMessage(this.quotaResetAt) : GEMINI_PUBLIC_MESSAGES[this.kind];
   }
 }
 

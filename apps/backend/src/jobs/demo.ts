@@ -1,6 +1,7 @@
 import type { WebhookPayload } from 'shared';
 import type { Queryable } from '../db/pool.js';
 import type { AdmissionDenied, EnqueueResult, JobService } from './service.js';
+import { dailyQuotaMessage } from '../ai/quota.js';
 
 /**
  * Small, self-contained tasks for the public "Run demo" button. Each run
@@ -36,9 +37,14 @@ export interface DemoOptions {
   perIpPerHour: number;
   perDay: number;
   pickTask?: () => { title: string; body: string };
+  /** When the used-up daily AI quota resets; null while there is quota. */
+  quotaResetAt?: () => Promise<Date | null>;
 }
 
-export type DemoResult = EnqueueResult | { status: 'disabled'; reason: string };
+export type DemoResult =
+  | EnqueueResult
+  | { status: 'disabled'; reason: string }
+  | { status: 'quota'; reason: string; retryAfterSeconds: number };
 
 export class DemoService {
   constructor(private readonly o: DemoOptions) {}
@@ -47,10 +53,16 @@ export class DemoService {
     return Boolean(this.o.repo);
   }
 
-  /** Enqueue a demo auto-PR, unless the per-IP or global limit is reached (admins bypass limits). */
+  /** Enqueue a demo auto-PR, unless a demo limit or the daily AI quota is reached (admins bypass both). */
   async run(ipHash: string, opts: { bypassLimits?: boolean } = {}): Promise<DemoResult> {
     const { repo, branch, perIpPerHour, perDay } = this.o;
     if (!repo) return { status: 'disabled', reason: 'The demo is not configured (DEMO_REPO is unset)' };
+
+    const resetAt = opts.bypassLimits ? null : await this.o.quotaResetAt?.();
+    if (resetAt) {
+      const retryAfterSeconds = Math.max(1, Math.ceil((resetAt.getTime() - Date.now()) / 1000));
+      return { status: 'quota', reason: dailyQuotaMessage(resetAt), retryAfterSeconds };
+    }
 
     const task = (this.o.pickTask ?? randomTask)();
     const [owner, name] = repo.split('/') as [string, string];

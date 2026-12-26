@@ -6,8 +6,9 @@ import { errorMessage } from '../logger.js';
 import { jobStore } from './store.js';
 import { QUEUE_NAME } from './service.js';
 import { NonRetryableError } from '../errors.js';
-import { publicErrorMessage } from '../ai/errors.js';
-import type { LlmCallRecord } from './store.js';
+import { GeminiRequestError, publicErrorMessage } from '../ai/errors.js';
+import { isPublicRepo } from '../http/visibility.js';
+import type { LlmCallRecord, SavedLogLine } from './store.js';
 import { JobBusyError, tryAcquireJobLease } from './lease.js';
 import { QUEUE_SCHEMA } from './boss.js';
 
@@ -20,6 +21,8 @@ export interface AgentContext {
   signal: AbortSignal;
   /** Persist one model call (tokens, latency) against the job. */
   onLlmCall: (call: LlmCallRecord) => Promise<void>;
+  /** Called with every line sent to the live log, so the run can be replayed later. */
+  onLog?: (line: string) => void;
 }
 
 export interface AgentResult {
@@ -58,6 +61,8 @@ export interface JobWorkerOptions {
   logger: Logger;
   run: AgentRunner;
   publish: (jobId: string) => Promise<void>;
+  /** Logs are saved only for this repository, the one whose logs are public anyway. */
+  demoRepo?: string;
 }
 
 /**
@@ -283,8 +288,11 @@ export class JobWorker {
         jobStore.recordLlmCall(pool, jobId, call).catch((e: unknown) => {
           log.warn('Failed to record LLM call metrics', { error: errorMessage(e) });
         });
-      const result = await run({ ...job, attempt }, { signal, onLlmCall });
-      await jobStore.markSucceeded(pool, jobId, result.resultUrl);
+      const lines: SavedLogLine[] = [];
+      const onLog = (message: string) => void lines.push({ at: new Date().toISOString(), message });
+      const result = await run({ ...job, attempt }, { signal, onLlmCall, onLog });
+      const saveLog = isPublicRepo(job.payload.repository.full_name, this.opts.demoRepo);
+      await jobStore.markSucceeded(pool, jobId, result.resultUrl, saveLog ? lines : null);
       log.info('Job succeeded', { resultUrl: result.resultUrl });
       await publish(jobId);
     } catch (err) {
@@ -292,7 +300,8 @@ export class JobWorker {
       const shutdown = signal.aborted && signal.reason instanceof ShutdownAbort;
       const final = !shutdown && (err instanceof NonRetryableError || retryCount >= RETRY_LIMIT);
       // The job row is shown on the dashboard, so it gets the short message; the log keeps the full one.
-      await jobStore.markFailed(pool, jobId, shutdown ? 'interrupted by deploy; requeued' : publicErrorMessage(err), final);
+      const quotaResetAt = err instanceof GeminiRequestError ? err.quotaResetAt : null;
+      await jobStore.markFailed(pool, jobId, shutdown ? 'interrupted by deploy; requeued' : publicErrorMessage(err), final, quotaResetAt);
       log[final ? 'error' : 'warn']('Job attempt failed', { attempt, final, error: message });
       await publish(jobId);
       // Returning normally completes the job in pg-boss (no retry); throwing schedules a retry.

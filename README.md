@@ -28,7 +28,7 @@ DevHive is a TypeScript monorepo (Express API, React dashboard, shared types) th
 - **🔍 AI Code Reviewer.** Every opened or updated PR gets a structured review (assessment, issues, severity), once per pushed commit.
 - **📄 Auto-Documenter.** Every merged PR gets a Keep-a-Changelog entry and README notes.
 - **Live dashboard.** Real-time log stream, agent status and recent activity with duration and token usage. Read-only for visitors, full control with an admin token.
-- **One-click public demo.** "Run live demo" opens a real PR on a sandbox repo, rate-limited per visitor and globally.
+- **One-click public demo.** "Run live demo" opens a real PR on a sandbox repo, rate-limited per visitor and globally. "Watch a recorded run" replays a real saved run from the database, and becomes the main button when the live demo isn't available.
 - **Production hardening.** Durable queue with retries and graceful draining, webhook dedupe, Gemini timeouts and backoff, env validation, structured logs, and CI running against a real Postgres.
 
 ## Architecture
@@ -165,8 +165,9 @@ API as a Docker image on Azure App Service, built, pushed to ghcr.io and deploye
 |---|---|---|---|
 | `GET` | `/api/health` | public | Liveness (App Service health check) |
 | `GET` | `/api/ready` | public | Readiness: database reachable and worker picking up jobs (503 if not), with worker status |
-| `GET` | `/api/config` | public | Demo availability and limits |
+| `GET` | `/api/config` | public | Demo availability and limits, and when a used-up daily AI quota resets |
 | `GET` | `/api/jobs?limit=` | public* | Recent jobs (*details outside the demo repo hidden unless admin) |
+| `GET` | `/api/demo/recording` | public | A finished demo run with its log, for the dashboard to replay (database only) |
 | `POST` | `/api/demo/run` | public, rate-limited | Run the auto-PR agent on `DEMO_REPO` |
 | `POST` | `/api/webhooks/github` | GitHub (HMAC) | Webhook intake |
 | `GET` | `/api/admin/session` | admin | Validate the admin token |

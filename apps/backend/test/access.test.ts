@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
-import type { JobSummary } from 'shared';
+import type { JobSummary, RunRecording } from 'shared';
 import { createApp, type AppDeps, type GitHubAdminApi } from '../src/app.js';
 import type { WorkerStatus } from '../src/jobs/worker.js';
 import { silentLogger } from '../src/logger.js';
@@ -173,6 +173,15 @@ describe('POST /api/demo/run', () => {
     expect(res.headers['retry-after']).toBe('1200');
   });
 
+  it('returns 503 with the reset time when the daily AI quota is used up', async () => {
+    const reason = "Today's free AI limit is used up. Demos work again after 2026-12-27T08:00:00.000Z.";
+    const { app } = makeApp({ runDemo: async () => ({ status: 'quota', reason, retryAfterSeconds: 3600 }) });
+    const res = await request(app).post('/api/demo/run');
+    expect(res.status).toBe(503);
+    expect(res.headers['retry-after']).toBe('3600');
+    expect(res.body).toEqual({ error: reason, retryAfterSeconds: 3600 });
+  });
+
   it('lets an admin bypass the demo limits', async () => {
     const { app, runDemo } = makeApp();
     await request(app).post('/api/demo/run').set('X-Admin-Token', TEST_ADMIN_TOKEN);
@@ -211,6 +220,55 @@ describe('POST /api/demo/run', () => {
     for (let i = 0; i < 7; i++) statuses.push((await request(app).post('/api/demo/run')).status);
     expect(statuses.filter((s) => s === 429).length).toBeGreaterThan(0);
     expect(runDemo.mock.calls.length).toBeLessThanOrEqual(5);
+  });
+});
+
+describe('GET /api/config: daily AI quota', () => {
+  const unavailableUntil = async (quotaResetAt: AppDeps['quotaResetAt']) => {
+    const res = await request(makeApp({ quotaResetAt }).app).get('/api/config');
+    expect(res.status).toBe(200);
+    return res.body.demo.unavailableUntil;
+  };
+
+  it('says when a used-up quota resets, and null while there is quota', async () => {
+    expect(await unavailableUntil(async () => new Date('2026-12-27T08:00:00Z'))).toBe('2026-12-27T08:00:00.000Z');
+    expect(await unavailableUntil(async () => null)).toBeNull();
+  });
+
+  it('still answers when the database fails or hangs', async () => {
+    expect(await unavailableUntil(async () => { throw new Error('db down'); })).toBeNull();
+    expect(await unavailableUntil(() => new Promise(() => {}))).toBeNull();
+  }, 10_000);
+});
+
+describe('GET /api/demo/recording', () => {
+  const recording: RunRecording = {
+    recordedAt: '2026-12-20T10:00:00.000Z',
+    jobs: [job('octo/sandbox', { source: 'demo', status: 'succeeded', error: null })],
+    logs: [{ jobId: 'job-1', at: '2026-12-20T10:00:01.000Z', message: '[auto-pr] Agent initialized (attempt 1).' }],
+  };
+
+  it('returns the saved run without starting a job or calling GitHub', async () => {
+    const { app, github, runDemo } = makeApp({ getRecording: async () => recording });
+    const res = await request(app).get('/api/demo/recording');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ recording });
+    expect(runDemo).not.toHaveBeenCalled();
+    for (const call of Object.values(github)) expect(call).not.toHaveBeenCalled();
+  });
+
+  it('returns null when nothing is saved or there is no demo repo', async () => {
+    const none = makeApp({ getRecording: async () => null });
+    expect((await request(none.app).get('/api/demo/recording')).body).toEqual({ recording: null });
+    const off = makeApp({ getRecording: async () => recording }, { DEMO_REPO: undefined });
+    expect((await request(off.app).get('/api/demo/recording')).body).toEqual({ recording: null });
+  });
+
+  it('hides database errors', async () => {
+    const { app } = makeApp({ getRecording: async () => { throw new Error('connect ECONNREFUSED 10.0.0.1'); } });
+    const res = await request(app).get('/api/demo/recording');
+    expect(res.status).toBe(500);
+    expect(JSON.stringify(res.body)).not.toContain('10.0.0.1');
   });
 });
 

@@ -110,6 +110,17 @@ describe('what dashboard visitors see when Gemini fails', () => {
     sent.length = 0;
   });
 
+  it('daily quota: the log and status say when demos work again', async () => {
+    const raw = sdkError(429, 'RESOURCE_EXHAUSTED', 'You exceeded your current quota.');
+    raw.message = raw.message.replace('"status"', '"details":[{"violations":[{"quotaId":"GenerateRequestsPerDayPerProjectPerModel-FreeTier"}]}],"status"');
+    setAIClient(client(raw, 3));
+    await expect(runAgentJob(job, { signal: new AbortController().signal, onLlmCall: async () => {} })).rejects.toBeInstanceOf(NonRetryableError);
+
+    const expected = /^Today's free AI limit is used up\. Demos work again after \d{4}-\d\d-\d\dT0[78]:00:00\.000Z\.$/;
+    expect(sent).toContainEqual(expect.objectContaining({ type: 'agent:status', data: expect.objectContaining({ status: 'ERROR', message: expect.stringMatching(expected) }) }));
+    expect(JSON.stringify(sent)).not.toContain('quotaId');
+  });
+
   for (const [kind, raw] of Object.entries(cases)) {
     it(`${kind}: the log and status show the short message, not the API's JSON`, async () => {
       setAIClient(client(raw));

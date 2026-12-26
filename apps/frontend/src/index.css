@@ -339,6 +339,17 @@ button {
 .btn-primary:hover:not(:disabled) {
   background: var(--accent-fill-hover);
 }
+.btn-secondary {
+  height: 40px;
+  padding: 0 18px;
+  font-size: 15px;
+  background: transparent;
+  border-color: var(--rule-strong);
+  color: var(--ink);
+}
+.btn-secondary:hover:not(:disabled) {
+  background: var(--bg-sunken);
+}
 .btn-strong {
   background: var(--ink);
   color: var(--bg);
@@ -442,6 +453,20 @@ button {
 }
 .banner svg {
   flex: none;
+}
+.recorded-banner {
+  margin-block: 16px 0;
+}
+.recorded-banner p {
+  flex: 1;
+}
+.recorded-banner strong {
+  color: var(--ink);
+  font-weight: 600;
+  margin-right: 4px;
+}
+.recorded-label {
+  margin-top: 12px;
 }
 .banner-bad {
   color: var(--bad);
@@ -676,8 +701,9 @@ button {
   padding: 24px 0 0 28px;
   border-left: 1px solid var(--rule);
 }
-.demo .btn-primary {
-  width: 100%;
+.demo-actions {
+  display: grid;
+  gap: 10px;
 }
 .demo-note {
   margin-top: 12px;
@@ -700,9 +726,6 @@ button {
     grid-template-columns: auto 1fr;
     column-gap: 20px;
     align-items: center;
-  }
-  .demo .btn-primary {
-    width: auto;
   }
   .demo-note {
     margin-top: 0;
@@ -783,9 +806,6 @@ button {
   .demo {
     grid-template-columns: 1fr;
     row-gap: 12px;
-  }
-  .demo .btn-primary {
-    width: 100%;
   }
 }
 

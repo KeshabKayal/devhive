@@ -73,6 +73,7 @@ async function main(): Promise<void> {
     logger,
     run: runAgentJob,
     publish: (id) => jobs.publish(id),
+    demoRepo: env.DEMO_REPO,
   });
   await worker.start();
 
@@ -82,6 +83,7 @@ async function main(): Promise<void> {
     branch: env.DEMO_REPO_BRANCH,
     perIpPerHour: env.DEMO_RATE_PER_IP_HOUR,
     perDay: env.DEMO_RATE_GLOBAL_DAY,
+    quotaResetAt: () => jobStore.quotaResetAt(pool),
   });
 
   // ── HTTP + WebSocket ───────────────────────────
@@ -91,6 +93,8 @@ async function main(): Promise<void> {
     handleWebhook: jobs.handleWebhook,
     workerStatus: () => worker.status(), // reads the queue, so it also proves the database answers
     listJobs: (limit) => jobStore.listRecent(pool, limit),
+    quotaResetAt: () => jobStore.quotaResetAt(pool),
+    getRecording: async () => (env.DEMO_REPO ? jobStore.getRecording(pool, env.DEMO_REPO) : null),
     runDemo: demo.enabled ? (ipHash, opts) => demo.run(ipHash, opts) : undefined,
   });
   for (const warning of env.warnings) logger.warn(warning);

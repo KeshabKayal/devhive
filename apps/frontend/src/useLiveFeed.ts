@@ -3,6 +3,7 @@ import type { AgentStatus, JobSummary, WsMessage } from 'shared';
 import { WS_URL } from './config';
 import { api } from './api';
 import { retryWithBackoff } from './retry';
+import { localizeResetTime } from './lib/quota';
 
 export interface LogEntry {
   id: number;
@@ -21,6 +22,11 @@ let nextLogId = 1;
 
 function extractAgentType(message: string): string | undefined {
   return /^\[(auto-pr|code-review|auto-document)\]/.exec(message)?.[1];
+}
+
+/** Error text may name a time; show it in the visitor's timezone. */
+function localizeJob(job: JobSummary): JobSummary {
+  return job.error ? { ...job, error: localizeResetTime(job.error) } : job;
 }
 
 function upsertJob(jobs: JobSummary[], job: JobSummary): JobSummary[] {
@@ -62,7 +68,7 @@ export function useLiveFeed(token: string | null) {
     const controller = new AbortController();
     retryWithBackoff(() => api.jobs(MAX_JOBS), controller.signal)
       .then((res) => {
-        setJobs(res.jobs);
+        setJobs(res.jobs.map(localizeJob));
         setJobsLoaded(true);
       })
       .catch(() => {});
@@ -108,10 +114,10 @@ export function useLiveFeed(token: string | null) {
             setStatus(msg.data.status);
             break;
           case 'log':
-            pushLog(msg.data, { jobId: msg.jobId });
+            pushLog(localizeResetTime(msg.data), { jobId: msg.jobId });
             break;
           case 'job:update':
-            setJobs((prev) => upsertJob(prev, msg.data));
+            setJobs((prev) => upsertJob(prev, localizeJob(msg.data)));
             break;
         }
       };

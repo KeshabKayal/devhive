@@ -176,17 +176,19 @@ export function RunLog({
   groups,
   jobsById,
   filter,
+  emptyText = 'Runs started while this page is open appear here, with the generated code and the review.',
 }: {
   groups: JobLogGroup[];
   jobsById: Map<string, JobSummary>;
   filter: LogFilter;
+  emptyText?: string;
 }) {
   const shown = filter === 'all' ? groups : groups.filter((g) => (g.type ?? jobsById.get(g.jobId)?.type) === filter);
   if (shown.length === 0) {
     return (
       <p className="empty-line muted">
         {groups.length === 0
-          ? 'Runs started while this page is open appear here, with the generated code and the review.'
+          ? emptyText
           : 'No runs for this agent on this page yet.'}
       </p>
     );
